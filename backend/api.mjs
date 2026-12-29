@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ApiError, catalog, check, json, readJson, update } from './common.mjs';
 import { changePassword, configured, loggedIn, login, logout } from './auth.mjs';
 import { backup, cleanup, download, refreshReferences, upload, validateUrl } from './files.mjs';
+import { defaultMusic } from '../site/tracks.js';
 
 function field(value, max, name, required = false) {
   const text = value ?? '';
@@ -43,6 +44,49 @@ function projectChanges(links) {
 
 function settings({ ipControlUrl = '', showSamples = true, projectLinks = {} }) {
   return { ipControlUrl, showSamples, projectLinks };
+}
+
+function playlist({ music = defaultMusic, musicRevision = 0 }) {
+  return { music, musicRevision };
+}
+
+function musicFile(value, files, kind) {
+  const audio = kind === 'audio';
+  const path = field(value, 2048, audio ? '音频地址' : '封面地址', audio);
+  if (!path || defaultMusic.some(track => track[audio ? 'url' : 'cover'] === path)) return path;
+  check(path.startsWith('/api/files/'), 400, '音乐和封面请使用本站上传的文件');
+  return validateUrl(path, files, kind);
+}
+
+async function saveMusic(request, { store }) {
+  const { music, revision } = await readJson(request);
+  check(Array.isArray(music) && Number.isSafeInteger(revision) && revision >= 0, 400, '请提供歌单和有效版本号');
+  check(music.length <= 200, 400, '歌单最多保存 200 首歌曲（含草稿）');
+  const saved = await update(store, 'catalog', data => {
+    const current = playlist(data);
+    check(revision === current.musicRevision, 409, '歌单已被修改，请刷新后重试');
+    const known = new Set([...current.music, ...defaultMusic].map(track => track.id));
+    const ids = new Set();
+    data.music = music.map(track => {
+      check(track && typeof track === 'object' && !Array.isArray(track), 400, '歌曲资料无效');
+      check(track.id === undefined || known.has(track.id), 400, '未知的歌曲编号');
+      const id = track.id ?? randomUUID();
+      check(!ids.has(id), 400, '歌单内的歌曲编号不能重复');
+      ids.add(id);
+      const title = field(track.title, 100, '歌名', true);
+      check(!/[\t\r\n]/.test(title), 400, '歌名应为单行');
+      check(typeof track.published === 'boolean', 400, '请明确歌曲是否公开');
+      return {
+        id, title, published: track.published,
+        url: musicFile(track.url, data.files, 'audio'),
+        cover: musicFile(track.cover, data.files, 'image')
+      };
+    });
+    data.musicRevision = revision + 1;
+    refreshReferences(data);
+    return playlist(data);
+  });
+  return json({ ok: true, ...saved });
 }
 
 function validate(kind, input, files) {
@@ -98,7 +142,10 @@ async function route(request, env) {
   const method = request.method;
   if (method === 'GET' && path === '/api/content') {
     const data = await catalog(env.store);
-    return json({ books: data.books.filter(b => b.published), posts: data.posts.filter(p => p.published), ...settings(data) });
+    return json({
+      books: data.books.filter(b => b.published), posts: data.posts.filter(p => p.published),
+      music: playlist(data).music.filter(track => track.published), ...settings(data)
+    });
   }
   if (['GET', 'HEAD'].includes(method) && path.startsWith('/api/files/')) return download(request, env, url);
 
@@ -110,9 +157,10 @@ async function route(request, env) {
   configured(env.password);
   check(await loggedIn(request, env), 401, '请先登录绘可后台');
   if (path === '/api/password' && method === 'PUT') return changePassword(request, env);
+  if (path === '/api/music' && method === 'PUT') return saveMusic(request, env);
   if (path === '/api/admin' && method === 'GET') {
     const data = await catalog(env.store);
-    return json({ books: data.books, posts: data.posts, ...settings(data), imgbed: Boolean(env.imgbedToken) });
+    return json({ books: data.books, posts: data.posts, ...settings(data), ...playlist(data), imgbed: Boolean(env.imgbedToken) });
   }
   if (path === '/api/settings' && method === 'PUT') {
     const { ipControlUrl, showSamples, projectLinks } = await readJson(request, 48 * 1024);
@@ -131,7 +179,10 @@ async function route(request, env) {
     });
     return json({ ok: true, ...saved });
   }
-  if (path === '/api/backup' && method === 'GET') return backup(await catalog(env.store));
+  if (path === '/api/backup' && method === 'GET') {
+    const data = await catalog(env.store);
+    return backup({ ...data, ...playlist(data) });
+  }
   if (path === '/api/cleanup' && method === 'POST') return cleanup(env);
   if (path === '/api/upload' && method === 'POST') return upload(request, env, url.searchParams);
   const match = path.match(/^\/api\/(books|posts)(?:\/([a-f0-9-]{36}))?$/);

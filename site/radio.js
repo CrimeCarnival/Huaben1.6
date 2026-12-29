@@ -1,12 +1,21 @@
-import { tracks } from './tracks.js'
+import { defaultMusic } from './tracks.js'
 import './radio.css'
 
-export function setupRadio(radio) {
+// Only older catalogs omit music. An empty playlist is an intentional choice.
+export function setupRadio(radio, music = defaultMusic) {
+  const tracks = Array.isArray(music) ? music.filter(t => t?.published && t.url) : []
+  if (!tracks.length) return
   const get = selector => radio.querySelector(selector)
   const audio = get('audio'), button = get('#sound'), next = get('#radio-next')
   const strip = get('.radio-track'), name = get('#song'), art = get('img')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const lines = tracks.map(() => get('.radio-lines').appendChild(document.createElement('i')))
+  const placeholder = '/assets/logo.svg'
+  art.onerror = () => { if (art.getAttribute('src') !== placeholder) art.src = placeholder }
+  next.hidden = tracks.length === 1
+  audio.loop = next.hidden
+  const gauge = get('.radio-lines'), compact = tracks.length > 8
+  gauge.classList.toggle('compact',compact)
+  const lines = Array.from({length:compact ? 1 : tracks.length}, () => gauge.appendChild(document.createElement('i')))
   for (const [i, height] of [5,9,15,8,12,19,10,6,12,7,4].entries()) {
     const bar = get('.wave').appendChild(document.createElement('i'))
     bar.style.height = height + 'px'
@@ -21,9 +30,10 @@ export function setupRadio(radio) {
   }
   function display() {
     const track = tracks[index]
-    art.src = '/assets/music/' + track.file + '.jpg'
+    art.src = track.cover || placeholder
     name.textContent = track.title
-    lines.forEach((line, i) => line.classList.toggle('selected', i === index))
+    if (compact) lines[0].style.left = 80 * index / (tracks.length - 1) + '%'
+    else lines.forEach((line, i) => line.classList.toggle('selected', i === index))
     next.setAttribute('aria-label', '下一首，' + tracks[(index + 1) % tracks.length].title)
     state()
   }
@@ -35,7 +45,7 @@ export function setupRadio(radio) {
     const id = ++attempt
     name.textContent = tracks[index].title
     // Set the source only on a playback request, never on page load or silent swipes.
-    if (!audio.hasAttribute('src') || audio.error) audio.src = '/assets/music/' + tracks[index].file + '.mp3'
+    if (!audio.hasAttribute('src') || audio.error) audio.src = tracks[index].url
     try {
       await audio.play()
     } catch (error) {
@@ -43,6 +53,7 @@ export function setupRadio(radio) {
     }
   }
   function change(direction, resume = !audio.paused) {
+    if (tracks.length < 2) return
     attempt++
     index = (index + direction + tracks.length) % tracks.length
     if (audio.hasAttribute('src')) {
@@ -82,7 +93,7 @@ export function setupRadio(radio) {
     if (gesture?.id !== e.pointerId) return
     const dx = e.clientX - gesture.x, dy = e.clientY - gesture.y
     if (Math.abs(dx) > Math.max(7, Math.abs(dy))) dragged = true
-    if (dragged && !reduced.matches) strip.style.transform = 'translateX(' + Math.max(-36,Math.min(36,dx * .55)) + 'px)'
+    if (dragged && tracks.length > 1 && !reduced.matches) strip.style.transform = 'translateX(' + Math.max(-36,Math.min(36,dx * .55)) + 'px)'
   }
   radio.onpointerup = radio.onpointercancel = radio.onlostpointercapture = e => {
     if (gesture?.id !== e.pointerId) return

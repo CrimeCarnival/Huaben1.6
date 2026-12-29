@@ -1,22 +1,28 @@
 #radio,#radio button,.radio-track,.wave{display:flex;align-items:center}
-#radio{position:relative;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+#radio{position:relative;max-width:calc(50% - 26px);touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+#radio[hidden]~#clock{margin-left:auto}
 #radio button{height:46px;touch-action:inherit;color:#fff8e8;text-shadow:0 1px 5px #031f1e}
 #radio button:hover,#sound[aria-pressed=true] .wave{color:var(--honey)}
-#sound{gap:14px;overflow:hidden;cursor:grab}
+#sound{gap:14px;min-width:0;overflow:hidden;cursor:grab}
 #sound:active{cursor:grabbing}
-.radio-track{gap:11px;pointer-events:none}
+#radio:has(#radio-next[hidden]) #sound{cursor:pointer}
+.radio-track{gap:11px;min-width:0;pointer-events:none}
+.record,.wave,#radio-next{flex-shrink:0}
 .record{width:34px;height:34px;position:relative;display:grid;place-items:center;border-radius:50%;background:#1a302c;box-shadow:0 0 0 1px #f4dfb6a8,0 3px 10px #0004}
 .record img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;opacity:.6}
+.record img[src="/assets/logo.svg"]{opacity:.28}
 .record svg{position:relative;width:14px;height:14px;fill:currentColor;filter:drop-shadow(0 1px 2px #061818)}
 .record svg:first-of-type{margin-left:2px}
 #sound[aria-pressed=true] .record img{animation:vinyl 16s linear infinite}
 @keyframes vinyl{to{transform:rotate(360deg)}}
 #sound[aria-pressed=false] .record svg:last-of-type,#sound[aria-pressed=true] .record svg:first-of-type{display:none}
-.radio-info{display:grid;gap:6px;min-width:6.5em;text-align:left;letter-spacing:.045em;line-height:1.4}
-#song{white-space:nowrap}
+.radio-info{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);min-width:6.5em;max-width:16em;text-align:left;letter-spacing:.045em;line-height:1.4}
+#song{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .radio-lines{display:flex;gap:4px}
 .radio-lines i{flex:1;height:2px;border-radius:2px;background:#fff8e64a;transition:flex .3s,background .3s}
 .radio-lines i.selected{flex:2;background:var(--honey)}
+.radio-lines.compact{background:#fff8e64a;border-radius:2px}
+.radio-lines.compact i{position:relative;flex:0 0 20%;background:var(--honey);transition:left .25s}
 .wave{gap:3px;height:22px;pointer-events:none}
 .wave i{width:1.7px;background:currentColor;opacity:.86;border-radius:3px}
 [aria-pressed=true] .wave i{animation:wave .7s alternate infinite}
@@ -30,7 +36,8 @@
  .record{width:31px;height:31px}
 }
 @media(max-width:425px){
- .hero-bottom .down{position:static;transform:none}
+ #radio{max-width:calc(100% - 100px)}
+ #radio:not([hidden])+.down{position:static;transform:none}
 }
 @media(max-width:360px){
  #sound{font-size:11px}

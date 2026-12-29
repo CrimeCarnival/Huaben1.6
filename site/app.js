@@ -57,8 +57,6 @@ for(let i=0;i<33;i++){
   $('#lights').append(dot)
 }
 
-setupRadio($('#radio'))
-
 const panel=$('#panel'), body=$('#panel-body')
 const groups={books:'全部书籍',projects:'我的项目',posts:'全部图文',all:'搜索小屋'}
 let books=[],posts=[],shelfPage=0,perPage,reading,waiting=true
@@ -352,13 +350,14 @@ function search(type){
 const enterLibrary=$('[data-search="books"]')
 $$('[data-search]').forEach(btn=>btn.onclick=()=>btn===enterLibrary
   ?openLibrary({books,makeBook,openBook,origin:btn}):search(btn.dataset.search))
-function display({books:cloudBooks=[],posts:cloudPosts=[],showSamples=true}={}){
+function display({books:cloudBooks=[],posts:cloudPosts=[],showSamples=true,music}={}){
   books=showSamples?[...cloudBooks,...samples]:cloudBooks
   posts=showSamples?[...cloudPosts,...notes]:cloudPosts
   waiting=false
   enterLibrary.disabled=false
   renderShelf()
   renderPosts()
+  setupRadio($('#radio'),music)
   followNote()
 }
 // Reserve the shelf height without showing samples the owner may have hidden.

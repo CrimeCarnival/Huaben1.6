@@ -1,17 +1,18 @@
 import {
   createElement, ArrowLeft, ArrowUpRight, ArrowRight, BookOpen, CloudUpload,
   Download, Eraser, Eye, EyeOff, FileText, FileUp, ImagePlus, ImageUp, LibraryBig,
-  KeyRound, Link2, LogOut, Pencil, Plus, Search, Settings2, Trash2, X
+  KeyRound, Link2, LogOut, Music2, Pencil, Plus, Search, Settings2, Trash2, X
 } from 'lucide';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { bedFileName, fetchBedBook, inspectBook, isBedLink } from './extract-cover.js';
+import { musicManager } from './music-manager.js';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const icon = shape => createElement(shape, { 'aria-hidden': 'true', 'stroke-width': 1.7 });
 const icons = { ArrowLeft, ArrowUpRight, BookOpen, CloudUpload, Download, Eraser, Eye, FileText,
-  FileUp, ImagePlus, ImageUp, KeyRound, LibraryBig, Link2, LogOut, Plus, Search, Settings2, X };
+  FileUp, ImagePlus, ImageUp, KeyRound, LibraryBig, Link2, LogOut, Music2, Plus, Search, Settings2, X };
 $$('[data-icon]').forEach(node => node.replaceWith(icon(icons[node.dataset.icon])));
 const edit = $('#edit-form'), fields = edit.elements;
 const settings = $('#preferences'), login = $('#login');
@@ -23,6 +24,10 @@ let data, section = 'books', filter = 'all', editing, source, localBook;
 let busy = false, dirty = false, uploadController, noticeTimer;
 let inspectTimer;
 const manual = new Set();
+const music = musicManager({ api, transfer, markDirty, notify, icon, element, saved(result) {
+  Object.assign(data, { music: result.music, musicRevision: result.musicRevision });
+  counts();
+} });
 
 function element(tag, cls, text) {
   const node = document.createElement(tag);
@@ -73,6 +78,7 @@ function clearChangePassword() {
 window.addEventListener('pagehide', clearChangePassword);
 
 function lock(reason) {
+  music.pause();
   clearChangePassword();
   $('#studio').hidden = true;
   $('#gate').hidden = false;
@@ -90,7 +96,9 @@ async function unlock() {
   $('#password').value = '';
   $('#gate').hidden = true;
   $('#studio').hidden = false;
-  if (!dirty && location.hash === '#change-password') {
+  if (!dirty && location.hash === '#music') {
+    openSection('music');
+  } else if (!dirty && location.hash === '#change-password') {
     openSection('settings');
     jumpToPassword();
     history.replaceState(null, '', location.pathname + location.search);
@@ -117,14 +125,14 @@ function markDirty(value = true) {
   $('#dirty-state').textContent = dirty ? '有未保存的修改' : '';
 }
 function canLeave() {
-  if (busy || uploadController) {
+  if (busy || uploadController || music.busy()) {
     notify('请等待当前任务完成，或取消上传。');
     return false;
   }
   return !dirty || confirm('有未保存的修改，确定放弃吗？');
 }
 window.addEventListener('beforeunload', event => {
-  if (dirty || uploadController) {
+  if (dirty || uploadController || music.busy()) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -155,8 +163,13 @@ $('#logout').onclick = () => {
 
 function counts() {
   for (const kind of ['books', 'posts']) $('#' + kind + '-count').textContent = data[kind].length;
+  $('#music-count').textContent = data.music?.length ?? 0;
 }
 function openSection(name) {
+  if (section === 'music') music.close();
+  if (name === 'music' || location.hash === '#music') {
+    history.replaceState(null, '', location.pathname + location.search + (name === 'music' ? '#music' : ''));
+  }
   clearChangePassword();
   markDirty(false);
   section = name;
@@ -169,9 +182,12 @@ function openSection(name) {
     else button.removeAttribute('aria-current');
   });
   $('#settings').hidden = !prefs;
-  $('#collection').hidden = prefs;
+  $('#collection').hidden = prefs || name === 'music';
+  $('#music').hidden = name !== 'music';
   $('#editor').hidden = true;
-  if (prefs) {
+  if (name === 'music') {
+    music.open(data);
+  } else if (prefs) {
     populateSettings();
   } else {
     $('#section-name').textContent = books ? 'LIBRARY' : 'JOURNAL';
@@ -185,6 +201,17 @@ function openSection(name) {
   window.scrollTo(0, 0);
 }
 $$('[data-nav]').forEach(button => { button.onclick = () => { if (canLeave()) openSection(button.dataset.nav); }; });
+window.addEventListener('hashchange', () => {
+  if ($('#studio').hidden) return;
+  const destination = location.hash === '#music' ? 'music' : location.hash === '#change-password' ? 'settings' : 'books';
+  if (destination === section && destination !== 'settings') return;
+  if (!canLeave()) {
+    history.replaceState(null, '', location.pathname + location.search + (section === 'music' ? '#music' : ''));
+    return;
+  }
+  openSection(destination);
+  if (destination === 'settings') jumpToPassword();
+});
 $('#back').onclick = () => {
   if (!canLeave()) return;
   markDirty(false);
@@ -441,12 +468,16 @@ async function withTransfer(task) {
   }
 }
 
-async function transfer(file, signal, label, external = useImgBed()) {
+async function transfer(file, signal, label, external = useImgBed(), report) {
   const total = Math.ceil(file.size / (2 * MiB));
   let id, url, warning;
   for (let part = 0; part < total; part++) {
-    $('#progress-text').textContent = label + ' ' + (part + 1) + ' / ' + total;
-    $('progress').value = 100 * part / total;
+    const progress = label + ' ' + (part + 1) + ' / ' + total;
+    if (report) report(progress);
+    else {
+      $('#progress-text').textContent = progress;
+      $('progress').value = 100 * part / total;
+    }
     const query = new URLSearchParams({ name: file.name, part, total });
     if (!external) query.set('storage', 'site');
     if (id) query.set('id', id);
@@ -660,7 +691,7 @@ $('#backup').onclick = () => run(async () => {
   a.download = '绘可小屋-目录-' + backup.exportedAt.slice(0, 10) + '.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  notify('目录已导出，请另行备份书籍和图片原件。');
+  notify('目录已导出，请另行备份书籍、图片和音频原件。');
 });
 $('#cleanup').onclick = () => {
   if (!confirm('确定永久删除超过 24 小时未被引用的本站上传文件吗？此操作无法撤销。')) return;

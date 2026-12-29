@@ -21,7 +21,7 @@
       <form id="login">
         <span class="kicker">STUDIO</span>
         <h1>绘可后台</h1>
-        <p class="muted" id="login-hint">登录后管理书架、图文和小屋设置。</p>
+        <p class="muted" id="login-hint">登录后管理书架、图文、音乐和小屋设置。</p>
         <label for="password">管理密码</label>
         <input autocomplete="username" value="站长" type="text" readonly hidden>
         <div class="secret">
@@ -43,6 +43,7 @@
       <nav aria-label="内容管理">
         <button data-nav="books"><i data-icon="LibraryBig"></i>书架管理<span id="books-count"></span></button>
         <button data-nav="posts"><i data-icon="FileText"></i>图文资料<span id="posts-count"></span></button>
+        <button data-nav="music"><i data-icon="Music2"></i>音乐管理<span id="music-count"></span></button>
         <button data-nav="settings"><i data-icon="Settings2"></i>小屋设置</button>
       </nav>
       <div class="shortcuts">
@@ -168,6 +169,33 @@
         </form>
       </section>
 
+      <section id="music" hidden>
+        <div id="music-workspace">
+          <header>
+            <div><span class="kicker">PLAYLIST</span><h1>音乐管理</h1></div>
+            <button id="music-add" class="primary"><i data-icon="CloudUpload"></i>上传音乐</button>
+            <input type="file" id="music-file" accept=".mp3,.wav,audio/mpeg,audio/wav" multiple hidden>
+          </header>
+          <div id="music-player" hidden>
+            <div class="music-disc"><img id="music-art" alt="" width="80" height="80"></div>
+            <div class="music-info"><span>小屋试听</span><strong id="music-current"></strong></div>
+            <audio id="music-preview" controls preload="metadata" aria-label="歌曲试听"></audio>
+          </div>
+          <div id="music-summary">
+            <h2>播放顺序</h2><span class="muted" id="music-tally"></span>
+          </div>
+          <ol id="music-list"></ol>
+          <p id="music-empty" class="muted" hidden>歌单为空，首页将隐藏播放器。</p>
+          <p class="hint">支持批量添加 MP3、WAV，每首最多 128 MiB。自动读取文件中的歌名和封面。保存后，只有已上架的曲目会出现在首页。</p>
+        </div>
+        <div id="music-actions">
+          <span id="music-status" role="status"></span>
+          <button class="outline" id="music-stop" hidden>取消上传</button>
+          <button class="outline" id="music-reset" disabled>撤销修改</button>
+          <button class="primary" id="music-save" disabled>保存歌单</button>
+        </div>
+      </section>
+
       <section id="settings" hidden>
         <header>
           <div><span class="kicker">PREFERENCES</span><h1>小屋设置</h1></div>
@@ -232,7 +260,7 @@
         <section class="panel maintenance">
           <h2>备份与清理</h2>
           <div>
-            <div><h3>目录备份</h3><p>保存全部书目、图文、展示设置和文件清单。请另外保存图片和书籍原件。</p></div>
+            <div><h3>目录备份</h3><p>保存全部书目、图文、歌单、展示设置和文件清单。请另外保存图片、音频和书籍原件。</p></div>
             <button class="outline" id="backup"><i data-icon="Download"></i>导出 JSON</button>
           </div>
           <div>

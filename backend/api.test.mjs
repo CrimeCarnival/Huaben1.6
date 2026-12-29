@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { handle } from './api.mjs';
 import { localStore } from './local-store.mjs';
+import { defaultMusic } from '../site/tracks.js';
 
 const origin = 'https://test.local';
 const chunk = 2 * 1024 * 1024;
@@ -145,7 +146,7 @@ test('concurrent password changes cannot replace the winning credential', async 
 test('settings are partial, public and included in the private backup', async t => {
   const { call, login, guest } = fixture(t);
   assert.deepEqual(await (await guest('/api/content')).json(), {
-    books: [], posts: [], showSamples: true, ipControlUrl: '', projectLinks: {}
+    books: [], posts: [], music: defaultMusic, showSamples: true, ipControlUrl: '', projectLinks: {}
   });
   await login();
   const link = 'https://example.org/app.zip';
@@ -390,4 +391,149 @@ test('concurrent edits to different records do not overwrite one another', async
   assert.ok(writes.every(response => response.status === 201));
   const data = await (await call('/api/content')).json();
   assert.equal(data.books.length, 4);
+});
+
+test('music uses the built-in order unless saved, and simultaneous replacements never overwrite each other', async t => {
+  const { call, login, guest } = fixture(t);
+  const save = (music, revision = 0, headers) => call('/api/music', 'PUT', { music, revision }, headers);
+  assert.equal((await save([])).status, 401);
+  await login();
+  assert.equal((await save([], 0, { origin: 'https://elsewhere.test' })).status, 403);
+  await call('/api/settings', 'PUT', { showSamples: false });
+  for (const path of ['/api/admin', '/api/backup']) {
+    const first = await (await call(path)).json();
+    assert.deepEqual(first.music, defaultMusic);
+    assert.equal(first.musicRevision, 0);
+  }
+  const [a, b] = defaultMusic;
+  const options = [[b, { ...a, title: '新歌名', cover: '' }], [{ ...b, title: '另一个歌名' }, a]];
+  const writes = await Promise.all(options.map(list => save(list)));
+  assert.deepEqual(writes.map(r => r.status).sort(), [200, 409]);
+  const winner = writes.findIndex(r => r.ok);
+  const result = await writes[winner].json();
+  assert.deepEqual(result, { ok: true, musicRevision: 1, music: options[winner] });
+  const data = await (await guest('/api/content')).json();
+  assert.deepEqual(data.music, options[winner]);
+  assert.equal(data.showSamples, false);
+  assert.ok(!('musicRevision' in data));
+  assert.equal((await save([])).status, 409);
+  assert.equal((await save([], 1)).status, 200);
+  assert.deepEqual((await (await guest('/api/content')).json()).music, []);
+  assert.deepEqual((await (await call('/api/backup')).json()).music, []);
+});
+
+test('rejects untrusted tracks, incomplete uploads and invalid metadata without changing the revision', async t => {
+  const { call, login } = fixture(t);
+  await login();
+  const [a, b] = defaultMusic;
+  const wav = Buffer.alloc(44);
+  wav.write('RIFF');
+  wav.write('WAVEfmt ', 8);
+  const first = Buffer.alloc(chunk);
+  wav.copy(first);
+  const { id } = await (await call('/api/upload?name=x.wav&part=0&total=2', 'POST', first)).json();
+  const { url } = await (await call('/api/upload?name=x.png&part=0&total=1', 'POST', png)).json();
+  const bad = [
+    { id: 'unknown' }, { title: ' ' }, { title: 'A'.repeat(101) }, { title: 'A\nB' },
+    { published: 1 }, { published: undefined }, { cover: b.url }, { cover: 'https://example.org/x.jpg' },
+    { url }, { url: '/api/files/' + id + '.wav' }, { url: b.cover }, { url: '' }, { url: 'https://example.org/file.mp3' },
+    { url: '/assets/music/unknown.mp3' }, { url: 'javascript:alert(1)' }
+  ];
+  for (const music of [null, {}, [a, a], [null], ...bad.map(change => [a, { ...b, ...change }])]) {
+    assert.equal((await call('/api/music', 'PUT', { music, revision: 0 })).status, 400);
+  }
+  const tooMany = Array.from({ length: 201 }, () => ({ ...a, id: undefined }));
+  assert.equal((await call('/api/music', 'PUT', { music: tooMany, revision: 0 })).status, 400);
+  assert.equal((await call('/api/music', 'PUT', { music: [] })).status, 400);
+  for (const [name, bytes] of [['x.wav', png], ['x.mp3', wav], ['x.mp3', Buffer.from('ID3')], ['x.mp3', Buffer.alloc(100)]]) {
+    assert.equal((await call('/api/upload?name=' + name + '&part=0&total=1', 'POST', bytes)).status, 415);
+  }
+  const data = await (await call('/api/admin')).json();
+  assert.deepEqual(data.music, defaultMusic);
+  assert.equal(data.musicRevision, 0);
+});
+
+test('draft music and covers remain private, survive backups and are collected only after removal', async t => {
+  const { call, login, guest, env } = fixture(t, { imgbedToken: 'test-token' });
+  await login();
+  let remoteCalls = 0;
+  env.fetch = async () => { remoteCalls++; throw Error(); };
+  const wave = Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000', 'hex');
+  const { url } = await (await call('/api/upload?name=song.WAV&part=0&total=1', 'POST', wave)).json();
+  const { url: cover } = await (await call('/api/upload?name=cover.png&part=0&total=1&storage=site', 'POST', png)).json();
+  assert.equal(remoteCalls, 0);
+  const song = { url, cover, title: ' 夜曲 ', published: false };
+  const save = async (music, revision) => (await call('/api/music', 'PUT', { music, revision })).json();
+  const first = await save([song, ...defaultMusic], 0);
+  const track = first.music[0];
+  assert.match(track.id, /^[a-f0-9-]{36}$/);
+  assert.equal(track.title, '夜曲');
+  assert.deepEqual((await (await guest('/api/content')).json()).music, defaultMusic);
+  for (const path of [url, cover, url + '?part=0', url + '?meta=1']) assert.equal((await guest(path)).status, 404);
+  assert.equal((await call(url, 'GET', undefined, { cookie: '', range: 'bytes=0-' })).status, 404);
+  assert.equal((await call(url, 'HEAD', undefined, { cookie: '' })).status, 404);
+  assert.equal((await call(url)).status, 200);
+  const backup = await (await call('/api/backup')).json();
+  assert.deepEqual(backup.files.map(f => f.url).sort(), [url, cover].sort());
+  assert.deepEqual(backup.music, first.music);
+  const publish = await save([{ ...track, published: true }], 1);
+  assert.equal(publish.music[0].id, track.id);
+  const audio = await guest(url);
+  assert.equal(audio.headers.get('content-type'), 'audio/wav');
+  assert.deepEqual(Buffer.from(await audio.arrayBuffer()), wave);
+  assert.equal((await guest(cover)).status, 200);
+  await save([{ ...track, cover: '' }], 2);
+  for (const path of [url, cover]) assert.equal((await guest(path)).status, 404);
+  await save([], 3);
+  assert.equal((await (await call('/api/cleanup', 'POST', {})).json()).removed, 0);
+  const data = await env.store.get('catalog', { type: 'json' });
+  for (const file of Object.values(data.files)) {
+    assert.ok(file.orphanedAt);
+    file.orphanedAt -= 25 * 60 * 60 * 1000;
+  }
+  await env.store.setJSON('catalog', data);
+  assert.equal((await (await call('/api/cleanup', 'POST', {})).json()).removed, 2);
+  assert.equal((await call(url)).status, 404);
+});
+
+test('MP3 playback with large ID3 artwork spans chunks, limits range reads and supports seeking', async t => {
+  const { call, login, guest } = fixture(t);
+  await login();
+  const bytes = Buffer.alloc(2 * chunk + 761);
+  // The four bytes of the MPEG frame header straddle the first upload boundary.
+  bytes.write('ID3\x04\0\0', 0, 'latin1');
+  for (let i = 0; i < 4; i++) bytes[9 - i] = ((chunk - 12) >>> (i * 7)) & 127;
+  bytes.set([0xff, 0xfb, 0x54, 0], chunk - 2);
+  bytes.fill(0x5a, chunk + 2);
+  bytes.write('end', bytes.length - 3);
+  let id, url;
+  for (let part = 0; part < 3; part++) {
+    const response = await call('/api/upload?name=x.mp3&part=' + part + '&total=3' + (id ? '&id=' + id : ''),
+      'POST', bytes.subarray(part * chunk, (part + 1) * chunk));
+    assert.equal(response.status, 200);
+    ({ id, url } = await response.json());
+  }
+  const track = { title: '上传音频', url, cover: defaultMusic[0].cover, published: true };
+  assert.equal((await call('/api/music', 'PUT', { revision: 0, music: [track] })).status, 200);
+  const head = await call(url, 'HEAD', undefined, { cookie: '' });
+  assert.equal(head.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(head.headers.get('content-length'), String(bytes.length));
+  assert.equal(head.headers.get('accept-ranges'), 'bytes');
+  assert.equal(head.body, null);
+  assert.equal((await guest(url)).status, 413);
+  assert.equal((await (await guest(url + '?meta=1')).json()).size, bytes.length);
+  assert.ok(Buffer.from(await (await guest(url + '?part=2')).arrayBuffer()).equals(bytes.subarray(2 * chunk)));
+  for (const [range, start, end] of [['0-', 0, 2 * chunk - 1], ['0-1', 0, 1], ['-3', bytes.length - 3, bytes.length - 1],
+    [(chunk - 2) + '-' + (chunk + 1), chunk - 2, chunk + 1], [(2 * chunk) + '-', 2 * chunk, bytes.length - 1]]) {
+    const response = await call(url, 'GET', undefined, { range: 'bytes=' + range, cookie: '' });
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get('content-range'), 'bytes ' + start + '-' + end + '/' + bytes.length);
+    assert.equal(response.headers.get('content-length'), String(end - start + 1));
+    assert.ok(Buffer.from(await response.arrayBuffer()).equals(bytes.subarray(start, end + 1)));
+  }
+  for (const range of ['bytes=9-5', 'bytes=-0', 'bytes=' + bytes.length + '-', 'bytes=1-2,5-6']) {
+    const invalid = await call(url, 'GET', undefined, { range, cookie: '' });
+    assert.equal(invalid.status, 416);
+    assert.equal(invalid.headers.get('content-range'), 'bytes */' + bytes.length);
+  }
 });

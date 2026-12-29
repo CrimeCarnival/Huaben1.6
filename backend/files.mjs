@@ -7,16 +7,33 @@ const CHUNK = 2 * 1024 * 1024;
 const DAY = 86400 * 1000;
 const TYPES = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
-  avif: 'image/avif', gif: 'image/gif', pdf: 'application/pdf', epub: 'application/epub+zip'
+  avif: 'image/avif', gif: 'image/gif', pdf: 'application/pdf', epub: 'application/epub+zip',
+  mp3: 'audio/mpeg', wav: 'audio/wav'
 };
-const FILE = /\/api\/files\/([a-f0-9-]{36})\.(jpg|jpeg|png|webp|avif|gif|pdf|epub)\b/g;
+const FILE = /\/api\/files\/([a-f0-9-]{36})\.(jpg|jpeg|png|webp|avif|gif|pdf|epub|mp3|wav)\b/g;
 const chunkKey = (id, index) => `media/${id}/${index}`;
 const urlFor = (id, ext) => `/api/files/${id}.${ext}`;
 const isImage = ext => TYPES[ext].startsWith('image/');
+const isAudio = ext => TYPES[ext].startsWith('audio/');
 const complete = file => file && !file.removing && file.received === file.total;
 const describe = (id, file) => ({
   url: urlFor(id, file.ext), type: TYPES[file.ext], size: file.size, total: file.total
 });
+
+// An ID3v2 tag (including the embedded artwork) may span multiple upload parts.
+function mp3Offset(buf) {
+  if (buf.toString('latin1', 0, 3) !== 'ID3') return 0;
+  const size = buf.subarray(6, 10);
+  check(buf.length >= 10 && [2, 3, 4].includes(buf[3]) && size.every(n => n < 128), 415, 'MP3 标签格式不正确');
+  const footer = buf[3] === 4 && (buf[5] & 16) ? 10 : 0;
+  return 10 + size.reduce((sum, n) => sum * 128 + n, 0) + footer;
+}
+
+function checkMp3Frame(buf) {
+  // MPEG layer III sync, version, layer, bitrate and sample rate.
+  check(buf.length >= 4 && buf[0] === 255 && (buf[1] & 0xe6) === 0xe2 && (buf[1] & 24) !== 8 &&
+    (buf[2] & 240) !== 240 && (buf[2] & 12) !== 12, 415, '未找到有效的 MP3 音频帧');
+}
 
 function matchesHeader(buf, ext) {
   const head = buf.toString('latin1', 0, 128);
@@ -29,6 +46,7 @@ function matchesHeader(buf, ext) {
     case 'gif': return /^GIF8[79]a/.test(head);
     case 'webp': return head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP';
     case 'avif': return head.slice(4, 8) === 'ftyp' && /avif|avis/.test(head.slice(8));
+    case 'wav': return buf.length >= 44 && head.startsWith('RIFF') && head.slice(8, 12) === 'WAVE' && buf.includes('fmt ');
     default: return false;
   }
 }
@@ -39,7 +57,7 @@ export function validateUrl(value, files, kind) {
   if (local?.[0] === value) {
     const [, id, ext] = local;
     check(complete(files[id]) && files[id].ext === ext, 400, '站内文件不存在或上传未完成');
-    check(kind === 'image' ? isImage(ext) : kind === ext, 400, '文件与所选格式不一致');
+    check(kind === 'image' ? isImage(ext) : kind === 'audio' ? isAudio(ext) : kind === ext, 400, '文件与所选格式不一致');
     return value;
   }
   let url;
@@ -48,13 +66,14 @@ export function validateUrl(value, files, kind) {
   return url.href;
 }
 
-export function references({ books, posts }, publishedOnly = false) {
+export function references({ books, posts, music = [] }, publishedOnly = false) {
   const links = new Set();
-  for (const item of [...books, ...posts]) {
+  for (const item of [...books, ...posts, ...music]) {
     if (publishedOnly && !item.published) continue;
     for (const value of [item.cover, item.url]) if (value?.startsWith('/api/files/')) links.add(value);
     if (item.content) {
-      for (const [link] of item.content.matchAll(FILE)) links.add(link);
+      // A song's publication state is controlled by the playlist, not incidental post text.
+      for (const [link, , ext] of item.content.matchAll(FILE)) if (!isAudio(ext)) links.add(link);
     }
   }
   return links;
@@ -74,12 +93,13 @@ export function refreshReferences(data) {
   }
 }
 
-export function backup({ books, posts, files, ipControlUrl = '', showSamples = true, projectLinks = {} }) {
-  const links = references({ books, posts });
+export function backup({ books, posts, files, music, musicRevision, ipControlUrl = '', showSamples = true, projectLinks = {} }) {
+  const links = references({ books, posts, music });
   const included = Object.entries(files)
     .filter(([id, file]) => links.has(urlFor(id, file.ext)))
     .map(([id, file]) => describe(id, file));
-  return json({ version: 1, exportedAt: new Date().toISOString(), books, posts, ipControlUrl, showSamples, projectLinks, files: included },
+  return json({ version: 1, exportedAt: new Date().toISOString(), books, posts, music, musicRevision,
+    ipControlUrl, showSamples, projectLinks, files: included },
     200, { 'Content-Disposition': 'attachment; filename="crous-content.json"' });
 }
 
@@ -87,6 +107,39 @@ async function getPart(store, id, index) {
   const bytes = await store.get(chunkKey(id, index), { type: 'arrayBuffer' });
   check(bytes, 503, '读取分片失败，请稍后重试');
   return Buffer.from(bytes);
+}
+
+async function readRange(store, id, start, end) {
+  const first = Math.floor(start / CHUNK), last = Math.floor(end / CHUNK);
+  const parts = await Promise.all(Array.from({ length: last - first + 1 }, async (_, n) => {
+    const bytes = await getPart(store, id, first + n);
+    return bytes.subarray(n === 0 ? start % CHUNK : 0, n + first === last ? end % CHUNK + 1 : undefined);
+  }));
+  return Buffer.concat(parts);
+}
+
+// Match native audio players' single-range reads while keeping each response at most 4 MiB.
+async function downloadAudio(request, store, id, size, headers) {
+  headers['Accept-Ranges'] = 'bytes';
+  if (request.method === 'HEAD') return new Response(null, { headers: { ...headers, 'Content-Length': String(size) } });
+  const range = request.headers.get('Range');
+  let start = 0, end = size - 1;
+  if (range !== null) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+    if (match) {
+      start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+      if (match[1] && match[2]) end = Math.min(end, Number(match[2]));
+    }
+    if (!match || start > end) {
+      return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': 'bytes */' + size } });
+    }
+    end = Math.min(end, start + 2 * CHUNK - 1);
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+  } else {
+    check(size <= 2 * CHUNK, 413, '大音频请使用 Range 或分片读取');
+  }
+  headers['Content-Length'] = String(end - start + 1);
+  return new Response(await readRange(store, id, start, end), { status: range === null ? 200 : 206, headers });
 }
 
 export async function download(request, env, url) {
@@ -100,12 +153,13 @@ export async function download(request, env, url) {
   const query = url.searchParams;
   if (query.get('meta') === '1') return json(describe(id, file));
   const part = query.get('part');
-  const headers = { 'Content-Type': TYPES[ext], 'Content-Disposition': isImage(ext) ? 'inline' : 'attachment' };
+  const headers = { 'Content-Type': TYPES[ext], 'Content-Disposition': isImage(ext) || isAudio(ext) ? 'inline' : 'attachment' };
   if (part !== null) {
     check(/^\d{1,2}$/.test(part) && Number(part) < file.total, 416, '分片编号无效');
     headers['Content-Type'] = 'application/octet-stream';
     return new Response(await getPart(env.store, id, Number(part)), { headers });
   }
+  if (isAudio(ext)) return downloadAudio(request, env.store, id, file.size, headers);
   if (request.method === 'HEAD') return new Response(null, { headers: { ...headers, 'Content-Length': String(file.size) } });
   check(file.size <= 2 * CHUNK, 413, '大文件请通过小屋阅读器分片下载');
   const parts = await Promise.all(Array.from({ length: file.total }, (_, n) => getPart(env.store, id, n)));
@@ -116,32 +170,44 @@ export async function upload(request, env, query) {
   const { store } = env;
   const name = query.get('name') ?? '';
   const ext = name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
-  check(ext && Object.hasOwn(TYPES, ext), 415, '仅支持 PDF、EPUB、JPG、PNG、WEBP、GIF 和 AVIF');
+  check(ext && Object.hasOwn(TYPES, ext), 415, '仅支持 PDF、EPUB、MP3、WAV、JPG、PNG、WEBP、GIF 和 AVIF');
   const part = query.get('part'), total = query.get('total');
   check(/^\d{1,2}$/.test(part) && /^[1-9]\d?$/.test(total) && +part < +total, 400, '分片参数有误');
-  check(+total <= (isImage(ext) ? 2 : 64), 413, '书籍上限为 128 MiB，图片上限为 4 MiB');
+  check(+total <= (isImage(ext) ? 2 : 64), 413, '书籍和音频上限为 128 MiB，图片上限为 4 MiB');
   const bytes = await readBytes(request, CHUNK);
   check(bytes.length && (+part === +total - 1 || bytes.length === CHUNK), 400, '除末片外，每片必须为 2 MiB');
   const id = +part === 0 ? randomUUID() : query.get('id');
   check(/^[a-f0-9-]{36}$/.test(id), 400, '上传标识无效');
   // The first part pins the destination. Adding a token halfway through an upload
   // must never turn a local draft into an externally hosted file.
-  let external = Boolean(env.imgbedToken) && query.get('storage') !== 'site';
-  let uploadId, warning;
+  let external = !isAudio(ext) && Boolean(env.imgbedToken) && query.get('storage') !== 'site';
+  let uploadId, warning, pendingFrame;
   if (+part === 0) {
-    check(matchesHeader(bytes, ext), 415, '文件内容与扩展名不符，或格式不规范');
+    if (ext === 'mp3') {
+      const offset = mp3Offset(bytes);
+      if (offset + 4 <= bytes.length) checkMp3Frame(bytes.subarray(offset));
+      else {
+        check(+total > 1 && offset + 4 <= +total * CHUNK, 415, 'MP3 标签不完整');
+        pendingFrame = offset;
+      }
+    } else check(matchesHeader(bytes, ext), 415, '文件内容与扩展名不符，或格式不规范');
     await update(store, 'catalog', data => {
       data.files[id] = { ext, total: +total, received: 0, size: 0, orphanedAt: Date.now(), external };
+      if (pendingFrame) data.files[id].pendingFrame = pendingFrame;
     });
   } else {
     const file = (await catalog(store)).files[id];
     check(file && !file.removing && file.ext === ext && file.total === +total && file.received === +part,
       409, '上传已失效或分片顺序有误，请重新上传');
-    ({ external, uploadId, warning } = file);
+    ({ external, uploadId, warning, pendingFrame } = file);
   }
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
   const result = await store.set(chunkKey(id, +part), buffer, { onlyIfNew: true });
   check(result.modified || bytes.equals(await getPart(store, id, +part)), 409, '分片内容冲突，请重新上传');
+  if (pendingFrame && +part + 1 === +total) {
+    check(pendingFrame + 4 <= +part * CHUNK + bytes.length, 415, 'MP3 标签不完整');
+    checkMp3Frame(await readRange(store, id, pendingFrame, pendingFrame + 3));
+  }
   let remote;
   if (external) {
     try {
@@ -169,6 +235,7 @@ export async function upload(request, env, query) {
       record.warning = warning;
     }
     record.received++;
+    if (record.received === record.total) delete record.pendingFrame;
     record.orphanedAt = Date.now();
     record.size += bytes.length;
     return record;

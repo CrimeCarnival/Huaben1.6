@@ -1,4 +1,5 @@
 // Repeatable acceptance test. All content lives in a temporary directory.
+import {checkMusic} from './music-check.mjs'
 import {chromium} from 'playwright-core'
 import {server} from '../backend/dev.mjs'
 import {localStore} from '../backend/local-store.mjs'
@@ -160,6 +161,7 @@ try{
   await guest.locator('.volume').first().waitFor()
   assert.equal(await guest.locator('.volume').count(),6)
   await checkCovers(guest,'#volumes .cover img.art',6)
+  assert.equal(await guest.locator('a[href*="/admin"],a[href*="/dashboard"]').count(),0)
   await checkPlayer(guest)
   assert.equal(await guest.locator('#about p').innerText(),'我是绘可，开了一家影像馆。日常拍照、做设计，也喜欢把工作里重复的小事做成趁手的工具。')
   assert.equal(await guest.locator('.hero .place').count(),0)
@@ -278,6 +280,8 @@ try{
   await admin.goto(base+'/admin/')
   await admin.fill('#password',password)
   await admin.click('#login button[type=submit]')
+  await admin.locator('#studio:visible').waitFor()
+  await checkMusic(admin,guest,base,checkWidths)
   await admin.click('[data-nav=settings]')
   await admin.fill('[name=ipControlUrl]',ipControlUrl)
   await admin.fill('[name=bilibili]',promo)
