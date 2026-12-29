@@ -50,6 +50,26 @@ try {
   const content = await (await fetch(origin + '/api/content')).json();
   assert.equal(content.books[0].url, url);
   assert.ok(Buffer.from(await (await fetch(origin + url)).arrayBuffer()).equals(file));
+
+  // Verify persistence with a fresh client for the same isolated Blobs store.
+  const newPassword = randomBytes(24).toString('hex');
+  const change = await fetch(origin + '/api/password', {
+    method: 'PUT', headers: { origin, cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword: password, newPassword, confirmPassword: newPassword })
+  });
+  assert.equal(change.status, 200);
+  assert.equal((await fetch(origin + '/api/admin', { headers: { cookie } })).status, 401);
+  const credentials = await getStore({ name: 'crous-v1', consistency: 'strong', apiURL: address, siteID: 'test', token })
+    .get('account', { type: 'json' });
+  assert.equal(credentials.credential.version, 1);
+  assert.ok(!JSON.stringify(credentials).includes(newPassword));
+  for (const [candidate, expected] of [[password, 401], [newPassword, 200]]) {
+    const result = await fetch(origin + '/api/login', {
+      method: 'POST', headers: { origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: candidate })
+    });
+    assert.equal(result.status, expected);
+  }
   console.log('Netlify Blobs emulator + local HTTP server passed');
 } finally {
   if (app) app.close();

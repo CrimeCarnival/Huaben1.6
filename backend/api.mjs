@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError, catalog, check, json, readJson, update } from './common.mjs';
-import { configured, loggedIn, login, logout } from './auth.mjs';
+import { changePassword, configured, loggedIn, login, logout } from './auth.mjs';
 import { backup, cleanup, download, refreshReferences, upload, validateUrl } from './files.mjs';
 
 function field(value, max, name, required = false) {
@@ -109,6 +109,7 @@ async function route(request, env) {
   if (path === '/api/logout' && method === 'POST') return logout(request, env);
   configured(env.password);
   check(await loggedIn(request, env), 401, '请先登录绘可后台');
+  if (path === '/api/password' && method === 'PUT') return changePassword(request, env);
   if (path === '/api/admin' && method === 'GET') {
     const data = await catalog(env.store);
     return json({ books: data.books, posts: data.posts, ...settings(data), imgbed: Boolean(env.imgbedToken) });

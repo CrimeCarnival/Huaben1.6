@@ -24,15 +24,16 @@ export function fixture(t, options = {}) {
     });
     return handle(request, env);
   }
-  async function login() {
-    const response = await call('/api/login', 'POST', { password: env.password });
+  async function login(password = env.password) {
+    const response = await call('/api/login', 'POST', { password });
     assert.equal(response.status, 200);
     const full = response.headers.get('Set-Cookie');
     assert.match(full, /HttpOnly; SameSite=Strict; Path=\/api; Max-Age=28800; Secure/);
     cookie = full.split(';')[0];
+    return cookie;
   }
   const guest = path => call(path, 'GET', undefined, { cookie: '' });
-  return { env, call, guest, login };
+  return { directory, env, call, guest, login };
 }
 
 test('disabled admin, failed login throttling, same-origin writes and logout', async t => {
@@ -55,6 +56,90 @@ test('disabled admin, failed login throttling, same-origin writes and logout', a
   await login();
   assert.equal((await call('/api/logout', 'POST', {})).status, 200);
   assert.equal((await call('/api/admin')).status, 401);
+});
+
+function passwordChange(currentPassword, newPassword) {
+  return { currentPassword, newPassword, confirmPassword: newPassword };
+}
+
+test('password changes require an active same-origin session and valid credentials', async t => {
+  const { env, login, call } = fixture(t);
+  const change = (body, headers) => call('/api/password', 'PUT', body, headers);
+  const valid = passwordChange(env.password, randomBytes(24).toString('hex'));
+  assert.equal((await change(valid)).status, 401);
+  await login();
+  for (const origin of ['', 'https://elsewhere.test']) {
+    assert.equal((await change(valid, { origin })).status, 403);
+  }
+  for (const body of [
+    {}, { ...valid, currentPassword: undefined }, { ...valid, newPassword: undefined },
+    { ...valid, confirmPassword: undefined }, { ...valid, confirmPassword: 'different' },
+    ...[null, 42, 'x'.repeat(15), 'x'.repeat(129), env.password, ' ' + valid.newPassword, valid.newPassword + ' ']
+      .map(next => passwordChange(env.password, next))
+  ]) {
+    assert.equal((await change(body)).status, 400);
+  }
+  assert.equal((await change({ ...valid, currentPassword: 'incorrect' })).status, 403);
+  assert.equal((await call('/api/admin')).status, 200);
+  await login();
+});
+
+test('password changes survive reopening storage, revoke all sessions and stay out of exports', async t => {
+  const { directory, env, call, login } = fixture(t);
+  const initial = env.password, first = randomBytes(8).toString('hex'), second = randomBytes(64).toString('hex');
+  const otherCookie = await login();
+  const cookie = await login();
+  assert.notEqual(cookie, otherCookie);
+  assert.equal((await call('/api/admin', 'GET', undefined, { cookie: otherCookie })).status, 200);
+  const changed = await call('/api/password', 'PUT', passwordChange(initial, first));
+  assert.equal(changed.status, 200);
+  assert.deepEqual(await changed.json(), { ok: true });
+  assert.match(changed.headers.get('Set-Cookie'), /crous_session=;.*Max-Age=0/);
+  for (const stale of [cookie, otherCookie]) {
+    assert.equal((await call('/api/admin', 'GET', undefined, { cookie: stale })).status, 401);
+    assert.equal((await call('/api/password', 'PUT', passwordChange(first, second), { cookie: stale })).status, 401);
+  }
+  env.store = localStore(directory);
+  assert.equal((await call('/api/login', 'POST', { password: initial })).status, 401);
+  await login(first);
+  assert.equal((await call('/api/password', 'PUT', passwordChange(initial, second))).status, 403);
+  assert.equal((await call('/api/password', 'PUT', passwordChange(first, second))).status, 200);
+  assert.equal((await call('/api/admin')).status, 401);
+  env.store = localStore(directory);
+  for (const password of [initial, first]) {
+    assert.equal((await call('/api/login', 'POST', { password })).status, 401);
+  }
+  await login(second);
+  const account = await env.store.get('account', { type: 'json' });
+  const credentials = [initial, first, second];
+  assert.ok(credentials.every(value => !JSON.stringify(account).includes(value)));
+  for (const path of ['/api/content', '/api/admin', '/api/backup']) {
+    const response = await call(path);
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    assert.ok(credentials.every(value => !body.includes(value)));
+    assert.doesNotMatch(body, /password|credential|hash|salt|sessions|attempts/i);
+  }
+});
+
+test('repeated wrong current passwords are throttled even with an active session', async t => {
+  const { login, call } = fixture(t);
+  await login();
+  const attempt = () => call('/api/password', 'PUT', passwordChange('incorrect', randomBytes(24).toString('hex')));
+  for (let n = 0; n < 8; n++) assert.equal((await attempt()).status, 403);
+  assert.equal((await attempt()).status, 429);
+});
+
+test('concurrent password changes cannot replace the winning credential', async t => {
+  const { env, login, call } = fixture(t);
+  await login();
+  const next = [randomBytes(24).toString('hex'), randomBytes(24).toString('hex')];
+  const results = await Promise.all(next.map(value => call('/api/password', 'PUT', passwordChange(env.password, value))));
+  assert.equal(results.filter(r => r.status === 200).length, 1);
+  const winner = results.findIndex(r => r.status === 200);
+  assert.ok([401, 403, 409].includes(results[1 - winner].status));
+  assert.equal((await call('/api/login', 'POST', { password: next[1 - winner] })).status, 401);
+  await login(next[winner]);
 });
 
 test('settings are partial, public and included in the private backup', async t => {

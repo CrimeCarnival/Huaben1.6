@@ -1,7 +1,7 @@
 import {
   createElement, ArrowLeft, ArrowUpRight, ArrowRight, BookOpen, CloudUpload,
   Download, Eraser, Eye, EyeOff, FileText, FileUp, ImagePlus, ImageUp, LibraryBig,
-  Link2, LogOut, Pencil, Plus, Search, Settings2, Trash2, X
+  KeyRound, Link2, LogOut, Pencil, Plus, Search, Settings2, Trash2, X
 } from 'lucide';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
@@ -11,10 +11,11 @@ const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const icon = shape => createElement(shape, { 'aria-hidden': 'true', 'stroke-width': 1.7 });
 const icons = { ArrowLeft, ArrowUpRight, BookOpen, CloudUpload, Download, Eraser, Eye, FileText,
-  FileUp, ImagePlus, ImageUp, LibraryBig, Link2, LogOut, Plus, Search, Settings2, X };
+  FileUp, ImagePlus, ImageUp, KeyRound, LibraryBig, Link2, LogOut, Plus, Search, Settings2, X };
 $$('[data-icon]').forEach(node => node.replaceWith(icon(icons[node.dataset.icon])));
 const edit = $('#edit-form'), fields = edit.elements;
 const settings = $('#preferences'), login = $('#login');
+const changePassword = $('#change-password'), passwordError = $('#password-error');
 const projectInputs = $$('#preferences [data-project-link]');
 const MiB = 1024 * 1024;
 const localAsset = /^\/api\/files\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|avif|gif|epub|pdf)$/;
@@ -54,13 +55,30 @@ async function api(path, method = 'GET', body, signal) {
   return result;
 }
 
+function showPassword(button, visible) {
+  const input = document.getElementById(button.getAttribute('aria-controls'));
+  input.type = visible ? 'text' : 'password';
+  button.replaceChildren(icon(visible ? EyeOff : Eye));
+  const label = input.id === 'password' ? '密码' : input.labels[0].textContent;
+  button.setAttribute('aria-label', (visible ? '隐藏' : '显示') + label);
+}
+for (const button of $$('.secret button')) {
+  button.onclick = () => showPassword(button, button.previousElementSibling.type === 'password');
+}
+function clearChangePassword() {
+  changePassword.reset();
+  for (const button of $$('#change-password .secret button')) showPassword(button, false);
+  passwordError.hidden = true;
+}
+window.addEventListener('pagehide', clearChangePassword);
+
 function lock(reason) {
+  clearChangePassword();
   $('#studio').hidden = true;
   $('#gate').hidden = false;
   $('#password').value = '';
-  $('#password').type = 'password';
-  $('#reveal').replaceChildren(icon(Eye));
-  $('#reveal').setAttribute('aria-label', '显示密码');
+  showPassword($('#reveal'), false);
+  $('#password-success').hidden = true;
   $('#login-error').hidden = !reason;
   $('#login-error').textContent = reason || '';
   login.querySelector('[type="submit"]').disabled = false;
@@ -72,16 +90,14 @@ async function unlock() {
   $('#password').value = '';
   $('#gate').hidden = true;
   $('#studio').hidden = false;
-  if (!dirty) openSection(section);
+  if (!dirty && location.hash === '#change-password') {
+    openSection('settings');
+    jumpToPassword();
+    history.replaceState(null, '', location.pathname + location.search);
+  } else if (!dirty) openSection(section);
   else notify('登录成功，请确认内容后再次保存。');
 }
 
-$('#reveal').onclick = event => {
-  const password = $('#password'), hidden = password.type === 'password';
-  password.type = hidden ? 'text' : 'password';
-  event.currentTarget.replaceChildren(icon(hidden ? EyeOff : Eye));
-  event.currentTarget.setAttribute('aria-label', hidden ? '隐藏密码' : '显示密码');
-};
 login.onsubmit = async event => {
   event.preventDefault();
   login.querySelector('[type="submit"]').disabled = true;
@@ -141,6 +157,7 @@ function counts() {
   for (const kind of ['books', 'posts']) $('#' + kind + '-count').textContent = data[kind].length;
 }
 function openSection(name) {
+  clearChangePassword();
   markDirty(false);
   section = name;
   editing = null;
@@ -560,6 +577,46 @@ edit.onsubmit = event => {
     else data[section].unshift(item);
     openSection(section);
     notify(published ? '已发布到小屋' : '已保存为草稿');
+  });
+};
+
+function jumpToPassword() {
+  changePassword.scrollIntoView({ block: 'start' });
+  changePassword.elements.currentPassword.focus({ preventScroll: true });
+}
+$('#password-jump').onclick = jumpToPassword;
+function passwordProblem(message, input) {
+  passwordError.textContent = message;
+  passwordError.hidden = false;
+  input?.focus();
+}
+changePassword.oninput = () => { passwordError.hidden = true; };
+changePassword.onsubmit = event => {
+  event.preventDefault();
+  if (dirty) return passwordProblem('上方设置有未保存的修改，请先保存设置再修改密码。');
+  const { currentPassword, newPassword, confirmPassword } = changePassword.elements;
+  const next = newPassword.value;
+  const length = Array.from(next).length;
+  if (length < 16 || length > 128) return passwordProblem('新密码需要 16–128 个字符。', newPassword);
+  if (next.trim() !== next) return passwordProblem('新密码首尾不能有空白字符。', newPassword);
+  if (next === currentPassword.value) return passwordProblem('新密码不能与当前密码相同。', newPassword);
+  if (next !== confirmPassword.value) return passwordProblem('两次输入的新密码不一致。', confirmPassword);
+  passwordError.hidden = true;
+  run(async () => {
+    try {
+      await api('password', 'PUT', {
+        currentPassword: currentPassword.value, newPassword: next, confirmPassword: confirmPassword.value
+      });
+    } catch (error) {
+      if (error.status === 401) return; // api() already sent the user to the login form.
+      if (error.status === 403) currentPassword.value = '';
+      for (const button of $$('#change-password .secret button')) showPassword(button, false);
+      return passwordProblem(error.status ? error.message : '未收到修改结果，请检查网络后重新登录确认。');
+    }
+    lock('');
+    $('#password-success').hidden = false;
+    window.scrollTo(0, 0);
+    $('#password').focus({ preventScroll: true });
   });
 };
 

@@ -37,11 +37,12 @@ export async function readJson(request, limit = 512 * 1024) {
 }
 
 // The updater may run more than once. Keep network/file side effects outside it.
+// Async checks (such as password verification) must run against each new version.
 export async function update(store, key, edit) {
   for (let attempt = 0; attempt < 6; attempt++) {
     const entry = await store.getWithMetadata(key, { type: 'json' });
     const data = entry?.data ?? (key === 'catalog' ? { books: [], posts: [], files: {} } : {});
-    const result = edit(data);
+    const result = await edit(data);
     if (key === 'catalog') {
       check(Buffer.byteLength(JSON.stringify(data)) <= 4 * 1024 * 1024, 413, '目录已满，请先备份并精简图文或清理旧文件');
     }

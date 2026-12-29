@@ -26,9 +26,10 @@
         <input autocomplete="username" value="站长" type="text" readonly hidden>
         <div class="secret">
           <input id="password" type="password" required autocomplete="current-password" placeholder="输入管理密码">
-          <button id="reveal" type="button" class="icon" aria-label="显示密码"><i data-icon="Eye"></i></button>
+          <button id="reveal" type="button" class="icon" aria-controls="password" aria-label="显示密码"><i data-icon="Eye"></i></button>
         </div>
         <p id="login-error" class="error" role="alert" hidden></p>
+        <p id="password-success" role="status" hidden>管理密码已修改，所有设备已退出。请使用新密码登录。</p>
         <button class="primary wide" type="submit" disabled>连接中…</button>
         <a class="back" href="/"><i data-icon="ArrowLeft"></i>回到小屋</a>
         <noscript>请允许浏览器运行 JavaScript。</noscript>
@@ -168,7 +169,10 @@
       </section>
 
       <section id="settings" hidden>
-        <header><div><span class="kicker">PREFERENCES</span><h1>小屋设置</h1></div></header>
+        <header>
+          <div><span class="kicker">PREFERENCES</span><h1>小屋设置</h1></div>
+          <button id="password-jump" type="button" class="outline" aria-controls="change-password"><i data-icon="KeyRound"></i>修改管理密码</button>
+        </header>
         <form id="preferences" class="panel stack">
           <h2>主页展示</h2>
           <label class="check-line">
@@ -192,6 +196,38 @@
             <label>B 站视频<input name="bilibili" data-project-link placeholder="BV 号或 https://www.bilibili.com/video/BV…" maxlength="2048" autocapitalize="off" spellcheck="false"></label>
           </section>
           <button class="primary" type="submit">保存设置</button>
+        </form>
+        <form id="change-password" method="post" class="panel stack" aria-labelledby="password-title">
+          <div>
+            <h2 id="password-title">修改管理密码</h2>
+            <p class="hint" id="password-hint">使用 16–128 个字符，首尾不能有空格。修改后，所有设备都需要重新登录。</p>
+          </div>
+          <input autocomplete="username" value="站长" type="text" readonly hidden>
+          <div>
+            <label for="current-password">当前密码</label>
+            <div class="secret">
+              <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required spellcheck="false" autocapitalize="off">
+              <button type="button" class="icon" aria-controls="current-password" aria-label="显示当前密码"><i data-icon="Eye"></i></button>
+            </div>
+          </div>
+          <div class="password-pair">
+            <div>
+              <label for="new-password">新密码</label>
+              <div class="secret">
+                <input id="new-password" name="newPassword" type="password" autocomplete="new-password" aria-describedby="password-hint" required spellcheck="false" autocapitalize="off">
+                <button type="button" class="icon" aria-controls="new-password" aria-label="显示新密码"><i data-icon="Eye"></i></button>
+              </div>
+            </div>
+            <div>
+              <label for="confirm-password">确认新密码</label>
+              <div class="secret">
+                <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required spellcheck="false" autocapitalize="off">
+                <button type="button" class="icon" aria-controls="confirm-password" aria-label="显示确认新密码"><i data-icon="Eye"></i></button>
+              </div>
+            </div>
+          </div>
+          <p class="error" id="password-error" role="alert" hidden></p>
+          <button class="primary" type="submit">修改密码并退出登录</button>
         </form>
         <section class="panel maintenance">
           <h2>备份与清理</h2>

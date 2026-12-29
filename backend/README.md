@@ -8,13 +8,19 @@
 
 | 变量 | 用途 |
 | --- | --- |
-| `ADMIN_PASSWORD` | 至少 16 个字符，建议用密码管理器生成随机密码。未设置时管理接口关闭，访客可读已发布内容 |
+| `ADMIN_PASSWORD` | 初始管理密码和会话密钥，至少 16 个字符，建议随机生成。后台改密后仍需保留该变量。未设置时管理接口关闭，访客可读已发布内容 |
 | `IMGBED_TOKEN` | 可选。图床的 API Token，仅授予 `upload` 权限。未设置时图片与书籍一起存放在本站 |
 | `PORT`、`DATA_DIR` | 仅本机使用。修改端口或指定独立的测试数据目录，禁止放进 `dist/` |
 
 生产部署需使用完整源码构建，确保 Netlify Functions 能访问上述服务端变量。单独上传静态网页无法运行后台。不要把密码或令牌写入源码、前端构建变量、运行日志或公开仓库。使用独立的预览口令，在预览环境留空正式图床令牌。
 
 函数入口是 `netlify/functions/api.mjs`，通过 [Netlify Functions 路由与部署信息](https://docs.netlify.com/build/functions/api/) 接收 `/api/*`。已发布版本使用 [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/) 的站点级 `crous-v1`，跨版本保留数据。未发布的预览使用该部署独立的存储，测试记录不会自动成为正式内容。代码回滚不能恢复删除的书目。
+
+## 修改管理密码
+
+首次登录使用此环境配置的 `ADMIN_PASSWORD`。打开「小屋设置 → 修改管理密码」，或直接访问本站的 `/admin/#change-password`。输入当前密码，再将新密码输入两次。新密码须为 16–128 个字符，不能带首尾空白，也不能和当前密码相同。请用密码管理器保管。提交成功后全部会话失效，需要用新密码重新登录，书籍和图文不变。
+
+本机和生产站分别维护账号，修改一端不影响另一端。新密码只在账号记录中保存随机盐及 scrypt 校验值，参数采用 [OWASP 密码存储建议](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt)。改密不会写回 `.env` 或 Netlify 环境变量，目录备份也不含账号。已有新密码时，改动环境变量可以撤销会话，但不会重置密码。重新部署时保留原站点与存储。不要回滚到只检查环境变量的旧认证版本，否则可能恢复旧密码登录。
 
 ## 图片与书籍
 
@@ -33,6 +39,7 @@
 | --- | --- |
 | `GET /api/content` | 公开的 `books`、`posts`、`ipControlUrl`、`projectLinks`、`showSamples` |
 | `POST /api/login`、`POST /api/logout` | 登录使用 `{password}`，退出发送空对象 |
+| `PUT /api/password` | 登录后提交 `{currentPassword, newPassword, confirmPassword}`。验证当前密码与登录共享错误次数限制，成功后撤销所有会话并清除当前 Cookie |
 | `GET /api/admin` | 包含草稿的目录、展示设置（含 `projectLinks`）和图床开关 `imgbed` |
 | `PUT /api/settings` | 可分别更新 `ipControlUrl`、`showSamples` 和 `projectLinks`。后者中的 `sfxhome`、`remote-control`、`league-cooldown`、`ysmpro` 接受 HTTPS 下载链接，`bilibili` 接受 BV 号或标准视频地址并归一化为 BV 号。空字符串清除单个链接 |
 | `POST /api/books`、`POST /api/posts` | 新增记录。通用字段为 `title`、`cover`、`published`。书目另有 `url`、`format`、`author`、`description`。图文另有 `category`、`content` |
