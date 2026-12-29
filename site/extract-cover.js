@@ -6,17 +6,72 @@ function clean(value) {
   return /^(untitled|unknown|无标题|未命名|null)$/i.test(text) ? '' : text.slice(0, 160)
 }
 
-async function thumbnail(file, signal) {
-  const image = await readPicture(file, signal)
-  const bitmap = await createImageBitmap(image)
+// Some converters wrap a small reproduction of the cover in a white title page.
+// Only substitute an actual EPUB image if it matches that reproduction.
+async function insetCover(canvas, front, signal) {
+  const {width:w, height:h} = canvas
+  const ctx = canvas.getContext('2d')
+  const pixels = ctx.getImageData(0,0,w,h).data
+  let left = w, right = 0, top = -1, bottom = 0, ink = 0
+  for (let y = 0; y < h; y++) {
+    let start = w, end = 0, count = 0
+    for (let x = 0; x < w; x++) {
+      const k = (y*w+x)*4
+      if (pixels[k+3] < 240 || Math.min(pixels[k],pixels[k+1],pixels[k+2]) < 230) {
+        start = Math.min(start,x)
+        end = x+1
+        count++
+      }
+    }
+    ink += count
+    if (ink > w*h*.28) return
+    if (count < w*.12 || (top >= 0 && y > bottom+2)) continue
+    if (top < 0) top = y
+    bottom = y+1
+    left = Math.min(left,start)
+    right = Math.max(right,end)
+  }
+  const width = right-left, height = bottom-top
+  if (top < 0 || top > h*.25 || height < h*.16 || width < w*.16 || width >= height) return
+  const bitmap = await createImageBitmap(await readPicture(front, signal))
   try {
-    const scale = Math.min(1, 680 / bitmap.width, 1000 / bitmap.height)
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    return await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .9))
+    if (Math.abs(bitmap.width/bitmap.height - width/height) > .04) return
+    const sample = document.createElement('canvas')
+    sample.width = width
+    sample.height = height
+    const drawing = sample.getContext('2d')
+    drawing.drawImage(bitmap,0,0,width,height)
+    const original = drawing.getImageData(0,0,width,height).data
+    let error = 0
+    for (let y=0; y<height; y++) {
+      for (let x=0; x<width; x++) {
+        const a = ((y+top)*w+x+left)*4, b = (y*width+x)*4
+        for(let c=0;c<3;c++) error += Math.abs(pixels[a+c]-original[b+c])
+      }
+    }
+    if (error/(width*height*3) < 12) return coverCanvas(bitmap)
   } finally { bitmap.close() }
+}
+
+function coverCanvas(bitmap) {
+  const scale = Math.min(1, 680 / bitmap.width, 1000 / bitmap.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  return canvas
+}
+
+async function thumbnail(file, signal, front) {
+  const bitmap = await createImageBitmap(await readPicture(file, signal))
+  let canvas
+  try { canvas = coverCanvas(bitmap) } finally { bitmap.close() }
+  if (front && front !== file) {
+    const fullCover = await insetCover(canvas, front, signal).catch(() => null)
+    signal.throwIfAborted()
+    if (fullCover) canvas = fullCover
+  }
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .9))
 }
 
 async function inspectEpub(file, signal, includeCover) {
@@ -52,18 +107,23 @@ async function inspectEpub(file, signal, includeCover) {
   const first = manifest('itemref')[0]?.getAttribute('idref')
   const firstPage = ref || items.find(item => item.getAttribute('id') === first)
   const coverPage = pathInBook(path, firstPage?.getAttribute('href'))
+  let front
   if (coverPage && /\.(?:x?html?|svg)$/i.test(coverPage)) {
     try {
       const page = await xml(coverPage)
       const img = page('img')[0] || page('image')[0]
       const href = img?.getAttribute('src') || img?.getAttribute('href') || img?.getAttribute('xlink:href')
-      if (href) candidates.add(pathInBook(coverPage, href))
+      if (href) {
+        const imagePath = pathInBook(coverPage, href)
+        front = zip.file(imagePath)
+        candidates.add(imagePath)
+      }
     } catch { /* An invalid cover page need not hide bibliographic info. */ }
   }
   for (const name of candidates) {
     signal.throwIfAborted()
     try {
-      info.cover = await thumbnail(zip.file(name), signal)
+      info.cover = await thumbnail(zip.file(name), signal, front)
       if (info.cover) break
     } catch { /* Try another internal cover candidate. */ }
   }

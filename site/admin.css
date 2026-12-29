@@ -156,6 +156,12 @@ header{margin:0 0 32px}
 .cover{position:relative;display:grid;place-items:center;background:#e7e9dc;color:#789184;aspect-ratio:1.8;overflow:hidden;border-radius:8px;margin-bottom:21px}
 .cover>svg{width:37px;height:37px}
 .books .cover{aspect-ratio:.73;width:min(57%,172px);margin:0 auto 27px;box-shadow:0 10px 21px #1c28221f;border-radius:3px 8px 8px 3px}
+:is(.thumb.book,.books .cover):has(>img:not([hidden])){background:none;box-shadow:none;overflow:visible}
+:is(.thumb.book,.books .cover):has(>img:not([hidden])):after,
+:is(.thumb.book,.books .cover):has(>img:not([hidden]))>svg{display:none}
+.thumb.book img,.books .cover img{object-fit:contain;filter:drop-shadow(0 2px 3px #182b1926)}
+.books .cover:has(>img:not([hidden])){display:block;aspect-ratio:auto;width:min(100%,236px)}
+.books .cover img{display:block;position:static;height:auto;max-height:280px;filter:drop-shadow(0 9px 11px #1c28221f)}
 .posts .cover:has(img[hidden]){display:none}
 .books #preview-title,.books #preview-meta{text-align:center}
 #preview-meta{color:var(--muted);font-size:13px;margin-top:8px}

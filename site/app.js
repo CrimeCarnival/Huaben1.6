@@ -105,6 +105,7 @@ function picture(src,alt,onError,loading='lazy'){
   img.src=src
   return img
 }
+const coverRatios=new WeakMap()
 function makeBook(b){
   const item=el('button','volume')
   item.dataset.bookId=b.id
@@ -119,7 +120,15 @@ function makeBook(b){
   }
   if(b.cover || b.art!=null){
     const img=picture(b.cover||'/assets/covers.webp','',fallback,b.cover?'lazy':'eager')
-    if(!b.cover){
+    if(b.cover){
+      // Fit the physical book to its image, keeping the slot and the shelf fixed.
+      const fit=()=>{
+        if(img.naturalHeight) coverRatios.set(b,img.naturalWidth/img.naturalHeight)
+        if(coverRatios.has(b)) shape.style.setProperty('--cover-ratio',coverRatios.get(b))
+      }
+      img.onload=fit
+      fit()
+    }else{
       img.className='art'
       img.style.setProperty('--x',b.art%3*50+'%')
       img.style.setProperty('--y',Math.floor(b.art/3)*100+'%')

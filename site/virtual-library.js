@@ -143,7 +143,7 @@ export function openLibrary({books, makeBook, openBook, origin}){
     const volume = makeBook(book)
     const ribbon = node('span','ribbon')
     ribbon.hidden = !hasProgress(book)
-    volume.append(ribbon)
+    volume.querySelector('.book').append(ribbon)
     volume.onclick = async () => {
       await openBook(book)
       // The reader removes itself on close. Listen there, keeping the shelf and focus intact.

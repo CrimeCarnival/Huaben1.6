@@ -61,9 +61,10 @@
         .flip-zone:hover { opacity: 1; background: rgba(37, 99, 235, 0.05); }
         .flip-left { left: 0; } .flip-right { right: 0; } 
 
-        .book-card .cover-box { aspect-ratio: 3/4.2; border-radius: 12px; overflow: hidden; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,0.05); transition: 0.3s; background: #e5e7eb; }
-        .book-card:hover .cover-box { transform: translateY(-8px); box-shadow: 0 15px 30px rgba(0,0,0,0.15); }
-        .no-cover { position:absolute; inset:0; background:url(/assets/logo.svg) center 44%/40% auto no-repeat,linear-gradient(140deg,#3d6055,#162e2c); outline:1px solid #ffe1a581; outline-offset:-9px; }
+        .book-card .cover-box { display:block; width:100%; margin-top:auto; container-type:inline-size; filter:drop-shadow(0 4px 5px #0002); transition:transform .3s, filter .3s; }
+        .book-card .cover-box img { display:block; width:100%; height:auto; aspect-ratio:auto 2/3; max-height:175cqi; object-fit:contain; }
+        .book-card:hover .cover-box { transform:translateY(-8px); filter:drop-shadow(0 12px 12px #0003); }
+        .no-cover { display:block; aspect-ratio:2/3; border-radius:8px; background:url(/assets/logo.svg) center 44%/40% auto no-repeat,linear-gradient(140deg,#3d6055,#162e2c); outline:1px solid #ffe1a581; outline-offset:-9px; }
 
         .tag-pill { font-size: 9px; padding: 3px 8px; border-radius: 6px; background: #ebf4ff; color: #2563eb; margin: 2px; display: inline-block; cursor: pointer; }
         .note-card { padding: 15px; border-bottom: 1px solid #f3f4f6; transition: 0.2s; }
@@ -176,9 +177,8 @@
         .library-empty h3 { font:700 clamp(24px,4vw,38px)/1.3 "Songti SC",STSong,serif; }
         .library-empty p { max-width:33em; margin:16px auto 24px; line-height:1.9; color:#526158; font-size:14px; }
         .library-empty button { padding:0 18px; }
-        .book-card { text-align:left; }
-        .book-card .cover-box { display:block; width:100%; }
-        .book-title { font-size:13px; overflow-wrap:anywhere; text-align:left; color:var(--ink); line-height:1.6; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+        .book-card { text-align:center; }
+        .book-title { font-size:13px; overflow-wrap:anywhere; color:var(--ink); line-height:1.6; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
         .book-progress { color:var(--forest); font-size:12px; font-variant-numeric:tabular-nums; margin-top:2px; }
         .tag-pill { font-size:12px; overflow-wrap:anywhere; max-width:100%; }
         :is(button,a,input,textarea,select,[tabindex]):focus-visible { outline:2px solid var(--forest) !important; outline-offset:3px; }
@@ -1165,7 +1165,7 @@
                     const cover = element('span', 'cover-box mb-2');
                     const fallback = element('span','no-cover');
                     if (safeCover(book.cover)) {
-                        const img = element('img','w-full h-full object-cover');
+                        const img = element('img');
                         img.alt = '';
                         img.loading = 'lazy';
                         img.onerror = () => img.replaceWith(fallback);

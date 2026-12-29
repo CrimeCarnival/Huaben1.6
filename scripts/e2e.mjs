@@ -28,19 +28,38 @@ const installers={
 const pdfInfo={title:'Paper Lanterns',author:'Cabin Press'}
 const epubInfo={title:'湖畔来信',author:'小屋编辑部'}
 
-async function epub(){
+async function epub(page){
+  // A converter-generated title page and the original cover it contains.
+  const [wrapper,art]=await page.evaluate(()=>{
+    const sheet=document.createElement('canvas')
+    sheet.width=320;sheet.height=410
+    const ctx=sheet.getContext('2d')
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,320,410)
+    const book=document.createElement('canvas')
+    book.width=90;book.height=135
+    const ink=book.getContext('2d')
+    ink.fillStyle='#b26536';ink.fillRect(0,0,90,135)
+    ink.fillStyle='#303920';ink.fillRect(60,6,7,80)
+    ctx.drawImage(book,115,20)
+    ctx.fillStyle='#222';ctx.fillRect(100,180,120,10)
+    return [sheet,book].map(c=>c.toDataURL('image/png').split(',')[1])
+  })
   const zip=new JSZip()
   zip.file('mimetype','application/epub+zip',{compression:'STORE'})
   zip.file('META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
-  zip.file('cover.webp',await readFile('site/assets/sunset.webp'))
+  zip.file('cover.png',wrapper,{base64:true})
+  zip.file('print.png',art,{base64:true})
+  zip.file('front.xhtml','<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="print.png"/></body></html>')
   const pages=[1,2,3,4]
   zip.file('book.opf',`<package version="3.0" xmlns="http://www.idpf.org/2007/opf">
     <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
       <dc:title>${epubInfo.title}</dc:title><dc:creator>${epubInfo.author}</dc:creator>
     </metadata>
-    <manifest><item id="art" href="cover.webp" media-type="image/webp" properties="cover-image"/>
+    <manifest><item id="art" href="cover.png" media-type="image/png" properties="cover-image"/>
+    <item id="front" href="front.xhtml" media-type="application/xhtml+xml"/>
+    <item id="print" href="print.png" media-type="image/png"/>
     ${pages.map(n=>'<item id="c'+n+'" href="'+n+'.xhtml" media-type="application/xhtml+xml"/>').join('')}</manifest>
-    <spine>${pages.map(n=>'<itemref idref="c'+n+'"/>').join('')}</spine></package>`)
+    <spine>${pages.map(n=>'<itemref idref="c'+n+'"/>').join('')}</spine><guide><reference type="cover" href="front.xhtml"/></guide></package>`)
   for(const n of pages)zip.file(n+'.xhtml','<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>章节 '+n+'</h1><p>书页测试</p><script>window.unexpected=true</script></body></html>')
   return zip.generateAsync({type:'nodebuffer'})
 }
@@ -68,8 +87,15 @@ async function checkCovers(page,selector,count){
   for(const image of await images.all()){
     assert(await image.evaluate(async img=>{
       await img.decode()
+      // Decoding may finish before the load listener has adjusted the book's geometry.
+      if(!img.classList.contains('art')&&!img.closest('.book').style.getPropertyValue('--cover-ratio')){
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      }
       const cover=img.closest('.cover')
-      return img.naturalWidth>0 && !cover.textContent.trim() && getComputedStyle(img).objectFit==='cover'
+      const ratio=img.naturalWidth/img.naturalHeight
+      const intact=img.classList.contains('art') || (getComputedStyle(img).objectFit==='contain'
+        && Math.abs(cover.clientWidth - cover.clientHeight*ratio) <= 1 + ratio)
+      return img.naturalWidth>0 && !cover.textContent.trim() && intact
         && img.clientWidth>=cover.clientWidth && img.clientHeight>=cover.clientHeight
     }),selector+' must fill the book without a text overlay')
   }
@@ -266,11 +292,12 @@ try{
     await admin.waitForFunction(()=>document.querySelector('#cover').value.startsWith('/api/files/') && document.querySelector('#preview-image').naturalWidth>0)
     assert.equal(await admin.inputValue('#edit-form [name=title]'),metadata.title)
     assert.equal(await admin.inputValue('#edit-form [name=author]'),metadata.author)
+    if(metadata===epubInfo)assert.deepEqual(await admin.locator('#preview-image').evaluate(img=>[img.naturalWidth,img.naturalHeight]),[90,135])
     await admin.click('#publish')
     await admin.locator('#collection').waitFor()
   }
   await add('纸页.pdf',pdf(),'application/pdf',pdfInfo)
-  await add('书信.epub',await epub(),'application/epub+zip',epubInfo)
+  await add('书信.epub',await epub(admin),'application/epub+zip',epubInfo)
   await admin.click('#add')
   await admin.fill('input[name=title]','外部阅读')
   await admin.click('[data-source=link]')

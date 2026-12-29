@@ -79,10 +79,15 @@ h2{font:700 clamp(25px,2.1vw,36px)/1.35 var(--serif);letter-spacing:.065em}
 .book-actions :is(button,a):hover,.more:hover,.top:hover,footer a:hover{color:var(--gold)}
 .shelf{position:relative;padding:6px 0 13px}
 #volumes{display:grid;grid-template-columns:repeat(6,1fr);padding:0 1.8%;gap:4.75%;align-items:end;position:relative;z-index:1;perspective:1800px}
-.volume{display:block;width:100%;position:relative;aspect-ratio:.684;perspective:800px;isolation:isolate;min-width:0}
+.volume{--slot-ratio:.684;display:block;width:100%;position:relative;aspect-ratio:var(--slot-ratio);perspective:800px;isolation:isolate;min-width:0}
 .volume:before{content:'';position:absolute;inset:auto -4% -3% -6%;height:9%;background:#3319048c;filter:blur(5px);border-radius:50%;transition:opacity .35s}
 .volume:hover:before{opacity:.4}
-.book{display:block;width:100%;height:100%;transform-style:preserve-3d;position:relative;transform:rotateY(-13deg) rotateX(1deg);transition:transform .5s cubic-bezier(.18,.75,.22,1.15);container-type:inline-size}
+.book{
+ --cover-ratio:var(--slot-ratio);
+ position:absolute;inset:auto 0 0;margin-inline:auto;display:block;transform-style:preserve-3d;
+ width:min(100%,100% * var(--cover-ratio) / var(--slot-ratio));
+ height:min(100%,100% * var(--slot-ratio) / var(--cover-ratio));
+ transform:rotateY(-13deg) rotateX(1deg);transition:transform .5s cubic-bezier(.18,.75,.22,1.15);container-type:inline-size}
 .volume:hover,.volume:focus-visible{z-index:4}
 .volume:is(:hover,:focus-visible) .book{transform:translate3d(0,-7%,38px) rotateY(-24deg) rotateX(3deg)}
 .volume:active .book{transform:translate3d(0,-8%,55px) rotateY(-32deg)}
@@ -91,7 +96,7 @@ h2{font:700 clamp(25px,2.1vw,36px)/1.35 var(--serif);letter-spacing:.065em}
 .cover.fallback{background:linear-gradient(140deg,hsl(var(--hue) 27% 35%),hsl(var(--hue) 35% 14%))}
 .cover.fallback:before{content:'';position:absolute;inset:6% 8% 6% 12%;border:1px solid #ffe1a581;outline:1px solid #ffe1a538;outline-offset:3px;background:url(/assets/logo.svg) center 44%/50% auto no-repeat}
 .cover:after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#08060079,transparent 2%,#fff2 3%,#25110047 5%,#fff2 6%,transparent 9%,transparent 98%,#0002);box-shadow:inset 0 1px 2px #fff6,inset 0 -2px 4px #0003}
-.cover img{inset:0;position:absolute;display:block;height:100%;width:100%;object-fit:cover}
+.cover img{inset:0;position:absolute;display:block;height:100%;width:100%;object-fit:contain}
 /* Crop the six sample illustrations from one 3×2 sheet, with a slight bleed at tile edges. */
 .cover img.art{width:301.5%;height:auto;inset:var(--y) auto auto var(--x);transform:translate(calc(-1 * var(--x)),calc(-1 * var(--y)))}
 .edges{inset:1.5% 0 1% auto;width:14px;background:repeating-linear-gradient(90deg,#dbceaf 0 1px,#f5ead6 1px 2px,#c4b99f 2.5px);transform:rotateY(90deg) translateZ(6px);box-shadow:inset 1px 0 4px #3b271974}

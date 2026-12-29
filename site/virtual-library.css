@@ -162,7 +162,7 @@ body:has(.vl-room[open]) #volumes .volume{visibility:hidden}
  font:normal 14px/32px var(--serif);letter-spacing:.075em;color:#ffdfae;
  text-shadow:0 2px 3px #180d00;
 }
-.vl-ribbon{position:absolute;top:-3px;right:12%;background:#a33a22;width:12%;height:18%;clip-path:polygon(0 0,100% 0,100% 100%,50% 73%,0 100%);box-shadow:0 2px 5px #0005}
+.vl-ribbon{position:absolute;transform:translateZ(9px);top:-3px;right:12%;background:#a33a22;width:12%;height:18%;clip-path:polygon(0 0,100% 0,100% 100%,50% 73%,0 100%);box-shadow:0 2px 5px #0005}
 .vl-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .vl-empty,.vl-index{background:var(--vl-glass);box-shadow:0 14px 50px #090e0f45;backdrop-filter:blur(16px);border:1px solid var(--vl-edge);border-radius:12px}
 .vl-empty{text-align:center;padding:52px 16px 44px}
