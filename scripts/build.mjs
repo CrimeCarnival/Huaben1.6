@@ -3,6 +3,7 @@ import {buildProjectPages} from './project-pages.mjs'
 import {build} from 'esbuild'
 import {cp,mkdir,writeFile,rm,readdir} from 'node:fs/promises'
 import {basename} from 'node:path'
+import {tracks} from '../site/tracks.js'
 
 const copy=(from,to)=>cp(from,'dist/'+to,{recursive:true})
 await rm('dist',{recursive:true,force:true})
@@ -47,5 +48,9 @@ for(const path of html){
 }
 for(const asset of ['apps.webp','library.webp','ipcontrol.jpg','ipcontrol.mp4','sunset.webp','moon.webp','covers.webp','works.webp','brush.woff2','serif.woff2']){
   await access('dist/assets/'+asset)
+}
+for(const {file} of tracks){
+  await access('dist/assets/music/'+file+'.mp3')
+  await access('dist/assets/music/'+file+'.jpg')
 }
 console.log('Built and checked',html.size,'entry routes in dist/')

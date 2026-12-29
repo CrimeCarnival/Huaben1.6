@@ -33,11 +33,12 @@ async function publishing(){
   if(slug==='ipcontrol')film(projectLinks.bilibili||defaultBvid)
 }
 function film(bvid){
-  const video=$('#film'),container=$('#b-player')
+  const video=$('#film'),container=$('#b-player'),status=$('#film-status')
   const hasBili=/^BV[0-9A-Za-z]{10}$/.test(bvid)
   let external=false
   function switchTo(bili,at=0,autoplay=false){
     external=bili
+    status.textContent=''
     $('#bili').setAttribute('aria-pressed',String(bili))
     $('#local').setAttribute('aria-pressed',String(!bili))
     video.hidden=bili
@@ -53,17 +54,26 @@ function film(bvid){
       frame.loading='lazy'
       frame.referrerPolicy='strict-origin'
       container.append(frame)
-    }else if(autoplay){
-      video.currentTime=at
-      video.play().catch(()=>{})
+    }else{
+      if(video.error)video.load()
+      if(autoplay){
+        video.currentTime=at
+        video.play().catch(()=>{})
+      }
     }
   }
   if(hasBili){
     $('#sources').hidden=false
     $('#watch').href='https://www.bilibili.com/video/'+bvid+'/'
-    $('#bili').onclick=()=>switchTo(true)
-    $('#local').onclick=()=>switchTo(false)
-    if(video.paused&&video.currentTime===0)switchTo(true)
+    $('#bili').onclick=()=>{if(!external)switchTo(true)}
+    $('#local').onclick=()=>{if(external||video.error)switchTo(false)}
+    video.onerror=()=>{
+      if(external||video.error?.code===MediaError.MEDIA_ERR_ABORTED)return
+      switchTo(true,Math.floor(video.currentTime))
+      status.textContent='本站视频暂时无法播放，已切换到 B 站。点「本站播放」可重试。'
+    }
+    // A visitor may have started playback before the settings request completed.
+    if(video.error)video.onerror()
   }
   document.querySelectorAll('[data-jump]').forEach(el=>el.onclick=()=>switchTo(external,+el.dataset.jump,true))
 }

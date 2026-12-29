@@ -1,0 +1,39 @@
+#radio,#radio button,.radio-track,.wave{display:flex;align-items:center}
+#radio{position:relative;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+#radio button{height:46px;touch-action:inherit;color:#fff8e8;text-shadow:0 1px 5px #031f1e}
+#radio button:hover,#sound[aria-pressed=true] .wave{color:var(--honey)}
+#sound{gap:14px;overflow:hidden;cursor:grab}
+#sound:active{cursor:grabbing}
+.radio-track{gap:11px;pointer-events:none}
+.record{width:34px;height:34px;position:relative;display:grid;place-items:center;border-radius:50%;background:#1a302c;box-shadow:0 0 0 1px #f4dfb6a8,0 3px 10px #0004}
+.record img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;opacity:.6}
+.record svg{position:relative;width:14px;height:14px;fill:currentColor;filter:drop-shadow(0 1px 2px #061818)}
+.record svg:first-of-type{margin-left:2px}
+#sound[aria-pressed=true] .record img{animation:vinyl 16s linear infinite}
+@keyframes vinyl{to{transform:rotate(360deg)}}
+#sound[aria-pressed=false] .record svg:last-of-type,#sound[aria-pressed=true] .record svg:first-of-type{display:none}
+.radio-info{display:grid;gap:6px;min-width:6.5em;text-align:left;letter-spacing:.045em;line-height:1.4}
+#song{white-space:nowrap}
+.radio-lines{display:flex;gap:4px}
+.radio-lines i{flex:1;height:2px;border-radius:2px;background:#fff8e64a;transition:flex .3s,background .3s}
+.radio-lines i.selected{flex:2;background:var(--honey)}
+.wave{gap:3px;height:22px;pointer-events:none}
+.wave i{width:1.7px;background:currentColor;opacity:.86;border-radius:3px}
+[aria-pressed=true] .wave i{animation:wave .7s alternate infinite}
+@keyframes wave{to{transform:scaleY(.25)}}
+#radio-next{width:44px;justify-content:center}
+#radio-next svg{width:15px;height:15px;fill:currentColor;pointer-events:none}
+@media(max-width:710px){
+ #radio .wave{display:none}
+ #sound{font-size:12px}
+ .radio-track{gap:9px}
+ .record{width:31px;height:31px}
+}
+@media(max-width:425px){
+ .hero-bottom .down{position:static;transform:none}
+}
+@media(max-width:360px){
+ #sound{font-size:11px}
+ .radio-track{gap:7px}
+ .record{width:29px;height:29px}
+}

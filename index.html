@@ -54,7 +54,20 @@
         </div>
       </div>
       <div class="hero-bottom">
-        <button class="sound" id="sound" aria-pressed="false" aria-label="播放林间风声"><i data-icon="VolumeX"></i><span>林间风声</span><span class="wave" aria-hidden="true"></span></button>
+        <div id="radio" role="group" aria-label="小屋音乐" hidden>
+          <audio preload="none"></audio>
+          <button id="sound" aria-pressed="false">
+            <span class="radio-track">
+              <span class="record"><img width="34" height="34" alt="" draggable="false"><i data-icon="Play"></i><i data-icon="Pause"></i></span>
+              <span class="radio-info">
+                <span id="song" aria-live="polite"></span>
+                <span class="radio-lines" aria-hidden="true"></span>
+              </span>
+            </span>
+            <span class="wave" aria-hidden="true"></span>
+          </button>
+          <button id="radio-next" aria-label="下一首"><i data-icon="SkipForward"></i></button>
+        </div>
         <a href="#books" class="down" aria-label="向下浏览"><i data-icon="ChevronDown"></i></a>
         <time id="clock"></time>
       </div>

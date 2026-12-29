@@ -2,6 +2,9 @@
 import {readdir,readFile,mkdir,writeFile} from 'node:fs/promises'
 import JSZip from 'jszip'
 import {join} from 'node:path'
+import {tracks} from '../site/tracks.js'
+const media = new Set(['site/assets/ipcontrol.jpg','site/assets/ipcontrol.mp4',
+  ...tracks.flatMap(({file})=>['mp3','jpg'].map(ext=>'site/assets/music/'+file+'.'+ext))])
 const zip=new JSZip()
 async function include(path){
   const files=await readdir(path,{withFileTypes:true})
@@ -9,7 +12,7 @@ async function include(path){
     const name=join(path,item.name)
     if(item.name.startsWith('.')||item.isSymbolicLink()) continue
     if(item.isDirectory()) await include(name)
-    else if(['site/assets/ipcontrol.jpg','site/assets/ipcontrol.mp4'].includes(name)||/\.(?:toml|md|html|m?js|css|txt|svg|woff2|webp)$/i.test(name)){
+    else if(media.has(name)||/\.(?:toml|md|html|m?js|css|txt|svg|woff2|webp)$/i.test(name)){
       zip.file(name,await readFile(name))
     }
   }

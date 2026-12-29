@@ -3,6 +3,7 @@ import {chromium} from 'playwright-core'
 import {server} from '../backend/dev.mjs'
 import {localStore} from '../backend/local-store.mjs'
 import {projects} from '../site/projects.js'
+import {tracks} from '../site/tracks.js'
 import {mkdtemp,rm,readFile,stat} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -61,6 +62,50 @@ async function checkWidths(page,route){
   }
 }
 
+async function checkCovers(page,selector,count){
+  const images=page.locator(selector)
+  assert.equal(await images.count(),count)
+  for(const image of await images.all()){
+    assert(await image.evaluate(async img=>{
+      await img.decode()
+      const cover=img.closest('.cover')
+      return img.naturalWidth>0 && !cover.textContent.trim() && getComputedStyle(img).objectFit==='cover'
+        && img.clientWidth>=cover.clientWidth && img.clientHeight>=cover.clientHeight
+    }),selector+' must fill the book without a text overlay')
+  }
+}
+
+async function checkLocalFilm(page){
+  assert(await page.isVisible('#film'))
+  assert.equal(await page.getAttribute('#local','aria-pressed'),'true')
+  assert.equal(await page.locator('#b-player iframe').count(),0)
+}
+
+async function checkPlayer(page) {
+  const audio=page.locator('#radio audio')
+  const title=page.locator('#song')
+  assert.equal(await title.innerText(),tracks[0].title)
+  assert.equal(await audio.getAttribute('src'),null)
+  await page.click('#radio-next')
+  assert.equal(await title.innerText(),tracks[1].title)
+  assert.equal(await audio.getAttribute('src'),null)
+  await page.click('#sound')
+  await page.waitForFunction(()=>document.querySelector('#radio audio').currentTime>0)
+  assert.equal(await audio.getAttribute('src'),'/assets/music/'+tracks[1].file+'.mp3')
+  const {x,y}=await page.locator('#sound').boundingBox()
+  await page.mouse.move(x+115,y+22)
+  await page.mouse.down()
+  await page.mouse.move(x+20,y+22,{steps:6})
+  await page.mouse.up()
+  assert.equal(await title.innerText(),tracks[0].title)
+  assert.equal(await audio.getAttribute('src'),'/assets/music/'+tracks[0].file+'.mp3')
+  await page.waitForFunction(()=>document.querySelector('#radio audio').currentTime>0)
+  await page.click('#sound')
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await title.innerText(),tracks[1].title)
+  assert(await audio.evaluate(el=>el.paused))
+}
+
 try{
   app.listen(0,'127.0.0.1')
   await once(app,'listening')
@@ -88,6 +133,8 @@ try{
   await guest.goto(base)
   await guest.locator('.volume').first().waitFor()
   assert.equal(await guest.locator('.volume').count(),6)
+  await checkCovers(guest,'#volumes .cover img.art',6)
+  await checkPlayer(guest)
   assert.equal(await guest.locator('#about p').innerText(),'我是绘可，开了一家影像馆。日常拍照、做设计，也喜欢把工作里重复的小事做成趁手的工具。')
   assert.equal(await guest.locator('.hero .place').count(),0)
   assert.match(await guest.locator('#clock').innerText(),/^\d{2}:\d{2}$/)
@@ -114,9 +161,11 @@ try{
     if(p.slug==='ipcontrol'){
       await guest.locator('#watch[href]').waitFor()
       assert.equal(await guest.getAttribute('#watch','href'),'https://www.bilibili.com/video/BV1Jc2uz4Eiw/')
+      await checkLocalFilm(guest)
+      await guest.click('#bili')
       assert.match(await guest.getAttribute('#b-player iframe','src'),/^https:\/\/player\.bilibili\.com\/player\.html\?bvid=BV1Jc2uz4Eiw&/)
       await guest.click('#local')
-      assert(await guest.isVisible('#film'))
+      await checkLocalFilm(guest)
       const src=await guest.getAttribute('video#film[controls]','src')
       assert.equal(src,'/assets/ipcontrol.mp4')
       const clip=await guest.request.get(base+src,{headers:{Range:'bytes=0-31'}})
@@ -160,6 +209,7 @@ try{
   await guest.click(libraryButton)
   await guest.locator('.vl-room[open] .vl-panorama.vl-ready').waitFor()
   assert.equal(await guest.locator('.vl-slot').count(),6)
+  await checkCovers(guest,'.vl-slot .cover img.art',6)
   await guest.waitForFunction(()=>document.querySelector('.vl-slot').getAnimations().every(a=>
     a.effect.getTiming().iterations===Infinity || a.playState==='finished'))
   await guest.click('.vl-filter[data-kind=reading]')
@@ -237,13 +287,16 @@ try{
   await admin.locator('#collection').waitFor()
   await guest.reload({waitUntil:'networkidle'})
   assert.equal(await guest.locator('.volume').count(),3)
-  assert.equal(await guest.locator('.volume img').count(),2)
+  await checkCovers(guest,'#volumes .cover img',2)
+  assert.equal(await guest.locator('#volumes .cover.fallback').textContent(),'')
+  assert.equal(await guest.locator('#volumes .volume:has(.fallback)').getAttribute('aria-label'),'打开《外部阅读》')
   assert.equal(await guest.locator('.entry').count(),0)
   await guest.click(libraryButton)
   for(const [format,info] of [['pdf',pdfInfo],['epub',epubInfo]]){
     await guest.click('.vl-filter[data-kind="'+format+'"]')
     assert.equal(await guest.locator('.vl-slot').count(),1)
     assert.equal(await guest.getAttribute('.vl-slot .volume','title'),info.title+' · '+info.author)
+    await checkCovers(guest,'.vl-slot .cover img',1)
   }
   await guest.keyboard.press('Escape')
   await guest.locator('.vl-room').waitFor({state:'detached'})
@@ -253,6 +306,7 @@ try{
   assert.equal(await guest.getAttribute('#download','href'),ipControlUrl)
   await guest.locator('#watch[href]').waitFor()
   assert.equal((await guest.getAttribute('#watch','href')).replace(/\/$/,''),'https://www.bilibili.com/video/'+promo)
+  await checkLocalFilm(guest)
   await guest.goto(base)
   admin.on('dialog',d=>d.accept())
   await admin.click('.toggle')

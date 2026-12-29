@@ -11,7 +11,8 @@ const pages={
       <video id="film" controls playsinline preload="none" poster="/assets/ipcontrol.jpg" src="/assets/ipcontrol.mp4" aria-label="IPControl 功能动画"></video>
       <div id="b-player" hidden></div>
       </div>
-      <div id="sources" class="choices" hidden><button id="bili">B 站播放</button><button id="local">本站播放</button><a id="watch" target="_blank" rel="noreferrer">去 B 站观看 ↗</a></div>
+      <div id="sources" class="choices" role="group" aria-label="选择视频来源" hidden><button id="local" aria-pressed="true">本站播放</button><button id="bili" aria-pressed="false">B 站播放</button><a id="watch" target="_blank" rel="noreferrer">去 B 站观看 ↗</a></div>
+      <div id="film-status" role="status"></div>
       <div class="chapters"><button data-jump="4">00:04　跨屏打字</button><button data-jump="12">00:12　妙控板</button><button data-jump="20">00:20　拖动照片</button></div>`
   },
   sfxhome:{

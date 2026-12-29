@@ -1,7 +1,8 @@
 import {
-  createElement, Search,Moon,Sun,Menu,BookOpen,ArrowUpRight,VolumeX,Volume2,ChevronDown,LibraryBig,
+  createElement, Search,Moon,Sun,Menu,BookOpen,ArrowUpRight,Play,Pause,SkipForward,ChevronDown,LibraryBig,
   FolderOpen,ArrowRight,ChevronLeft,ChevronRight,Blocks,Feather,ArrowUp,X
 } from 'lucide'
+import { setupRadio } from './radio.js'
 import { samples, notes } from './samples.js'
 import { openLibrary } from './virtual-library.js'
 import { projects } from './projects.js'
@@ -15,7 +16,7 @@ const el = (tag,cls,text) => {
   return n
 }
 const icon = i => createElement(i,{'aria-hidden':'true','stroke-width':1.8})
-const icons = { Search,Moon,Sun,Menu,BookOpen,ArrowUpRight,VolumeX,ChevronDown,LibraryBig,FolderOpen,
+const icons = { Search,Moon,Sun,Menu,BookOpen,ArrowUpRight,Play,Pause,SkipForward,ChevronDown,LibraryBig,FolderOpen,
   ArrowRight,ChevronLeft,ChevronRight,Blocks,Feather,ArrowUp,X }
 for(const node of $$('[data-icon]')) node.replaceWith(icon(icons[node.dataset.icon]))
 
@@ -56,48 +57,7 @@ for(let i=0;i<33;i++){
   $('#lights').append(dot)
 }
 
-// Two gently varying filtered noise bands. No autoplay, tracking or remote audio.
-const sound = $('#sound')
-let audio
-;[5,9,15,8,12,19,10,6,12,7,4].forEach((h,i)=>{
-  const bar=el('span')
-  bar.style.height=h+'px'
-  bar.style.animationDelay=-(i*0.27)+'s'
-  $('.wave').append(bar)
-})
-sound.onclick=async()=>{
-  try{
-    if(!audio){
-      audio=new AudioContext()
-      const buffer=audio.createBuffer(1,9*audio.sampleRate,audio.sampleRate)
-      const noise=buffer.getChannelData(0)
-      for(let i=0;i<noise.length;i++) noise[i]=Math.random()*2-1
-      const source=audio.createBufferSource()
-      source.buffer=buffer
-      source.loop=true
-      for(const [hz,volume,rate] of [[250,.14,.13],[1650,.026,.21]]){
-        const f=audio.createBiquadFilter(), gain=audio.createGain()
-        f.type='bandpass'
-        f.frequency.value=hz
-        f.Q.value=.82
-        gain.gain.value=volume
-        const lfo=audio.createOscillator(), depth=audio.createGain()
-        lfo.frequency.value=rate
-        depth.gain.value=volume*.58
-        lfo.connect(depth).connect(gain.gain)
-        lfo.start()
-        source.connect(f).connect(gain).connect(audio.destination)
-      }
-      source.start()
-    }
-    const play=sound.getAttribute('aria-pressed')!=='true'
-    if(play) await audio.resume()
-    else await audio.suspend()
-    sound.setAttribute('aria-pressed',String(play))
-    sound.setAttribute('aria-label',play?'暂停林间风声':'播放林间风声')
-    sound.querySelector('svg').replaceWith(icon(play?Volume2:VolumeX))
-  }catch{ sound.textContent='当前浏览器无法播放声音' }
-}
+setupRadio($('#radio'))
 
 const panel=$('#panel'), body=$('#panel-body')
 const groups={books:'全部书籍',projects:'我的项目',posts:'全部图文',all:'搜索小屋'}
@@ -136,13 +96,13 @@ function photo(index){
   if(index===6) frame.append(el('span','clip-time','▶  00:32'))
   return frame
 }
-function picture(src,alt){
+function picture(src,alt,onError,loading='lazy'){
   const img=el('img')
-  img.src=src
   img.alt=alt
   img.referrerPolicy='no-referrer'
-  img.loading='lazy'
-  img.onerror=()=>{img.remove()}
+  img.loading=loading
+  img.onerror=()=>{img.remove();onError?.()}
+  img.src=src
   return img
 }
 function makeBook(b){
@@ -152,16 +112,20 @@ function makeBook(b){
   item.title=b.title+(b.author?' · '+b.author:'')
   const shape=el('span','book'),cover=el('span','cover')
   shape.setAttribute('aria-hidden','true')
-  if(b.art!=null){
-    cover.classList.add('art','art-'+b.art)
-    cover.style.setProperty('--x',b.art%3*50+'%')
-    cover.style.setProperty('--y',Math.floor(b.art/3)*100+'%')
-  }else{
+  function fallback(){
     const hue=(b.title.charCodeAt(0)*37)%360
-    cover.style.background='linear-gradient(140deg,hsl('+hue+' 27% 38%),hsl('+hue+' 35% 15%))'
+    cover.classList.add('fallback')
+    cover.style.setProperty('--hue',hue)
   }
-  cover.append(el('b','',b.title),el('small','',b.subtitle||b.author))
-  if(b.cover) cover.append(picture(b.cover,''))
+  if(b.cover || b.art!=null){
+    const img=picture(b.cover||'/assets/covers.webp','',fallback,b.cover?'lazy':'eager')
+    if(!b.cover){
+      img.className='art'
+      img.style.setProperty('--x',b.art%3*50+'%')
+      img.style.setProperty('--y',Math.floor(b.art/3)*100+'%')
+    }
+    cover.append(img)
+  }else fallback()
   shape.append(el('span','back'),el('span','spine'),el('span','edges'),cover)
   item.append(shape)
   item.onclick=()=>openBook(b)
