@@ -1,0 +1,39 @@
+{
+  "name": "crous-cabin",
+  "private": true,
+  "type": "module",
+  "version": "4.0.0",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node --env-file-if-exists=.env backend/dev.mjs",
+    "test": "node --test backend/api.test.mjs",
+    "package": "npm run build && node scripts/package.mjs",
+    "test:browser": "npm run build && node scripts/e2e.mjs"
+  },
+  "dependencies": {
+    "@fontsource/ma-shan-zheng": "6.0.1",
+    "@fontsource/noto-serif-sc": "6.0.1",
+    "@netlify/blobs": "11.1.15",
+    "dompurify": "3.5.2",
+    "jszip": "3.10.1",
+    "lucide": "1.96.0",
+    "marked": "15.0.12",
+    "page-flip": "2.0.7",
+    "parse5": "8.1.1",
+    "pdfjs-dist": "5.4.624"
+  },
+  "devDependencies": {
+    "@fortawesome/fontawesome-free": "6.7.2",
+    "epubjs": "0.3.93",
+    "esbuild": "0.28.2",
+    "jspdf": "4.2.1",
+    "playwright-core": "1.66.1",
+    "tailwindcss": "2.2.19"
+  },
+  "overrides": {
+    "@xmldom/xmldom": "0.9.12"
+  }
+}

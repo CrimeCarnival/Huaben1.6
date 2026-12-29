@@ -1,68 +1,65 @@
-📚 Crous Library Pro v3.4
-一个零依赖、纯本地、跨平台的私有书库与创意工具箱
+# 绘可小屋 · Crous
 
-Crous Library Pro 是一款完全基于浏览器本地环境运行的现代化阅读与图书管理系统。它不需要任何后端服务器，无需注册，所有数据绝对私有化。凭借纯 HTML/JS 单文件架构，它实现了从桌面端到移动端的全平台无缝适配，并创新性地集成了「Crous 创意工具集」，为你提供从阅读、做笔记到有声书剧本排版、画册制作的一站式体验。
+个人主页、公开书架、创作工具和绘可后台。项目适配 [Huaben1.6](https://github.com/CrimeCarnival/Huaben1.6) 的 Git 工作流和 [crous.top](https://crous.top/) 当前使用的 Netlify 托管。
 
-✨ 核心亮点 (Features)
-📖 1. 全格式沉浸式阅读器
-多格式支持：完美支持 EPUB、PDF、TXT 和 Markdown 格式。
+## 交付与上线
 
-极致排版：支持自定义字体大小、字间距，提供单页/双页阅读模式切换。
+1. 从当前工作区提交源码，或将 `release/Huaben1.6-Crous.zip` **解压到仓库根目录**。根目录应直接看到 `index.html`、`site/`、`netlify.toml`、`netlify/functions/`、`backend/`、`package.json`、`package-lock.json` 和 `scripts/`。如果使用网页上传，请保留目录结构。上传 ZIP 文件本身无法启动站点。
+2. 进入现有 Netlify 项目，核对绑定的 GitHub 仓库与生产分支。仓库本地分支是 `main`。推荐先从预览分支构建，避免直接更新线上首页。默认从根目录安装 npm 依赖，包括开发依赖，使用 Node 22.16.0、构建命令 `npm run build`、发布目录 `dist` 和函数目录 `netlify/functions`。这些已经写进 `netlify.toml`。请清除旧项目中与之冲突的手动配置。无需另开域名。
+3. 在 Netlify 项目的环境变量中添加仅供 Functions 使用的 `ADMIN_PASSWORD`，至少 16 个字符，建议随机生成。留空时仍可看主页，后台写入关闭。可选的 `IMGBED_TOKEN` 只需要上传权限。预览使用独立的密码，勿注入生产图床令牌。更改变量后重新部署。密码、令牌与本机 `.env` 都不应上传 GitHub。
+4. 在部署预览确认主页、`/api/content`、`/admin/`、`/library.html` 和三个工具。添加一条测试书目，发布、另开匿名窗口阅读，再撤回。预览部署使用独立存储，预览记录不会自动进入正式站点。合并到绑定的生产分支后，再用正式后台维护内容。
+5. 切换前记录上次成功部署的编号。保留原始书籍、图片和笔记。若需回退，在 Netlify 重新发布上次正常版本，并核对书目。恢复网页无法恢复已删除的内容。详见[站长审查与验收清单](docs/站长审查.md)。
 
-护眼主题：内置默认、杏仁黄、豆沙绿、极客灰四款主题背景，并支持全局夜间模式。
+站点通过 [Netlify Functions](https://docs.netlify.com/build/functions/api/) 提供接口，已发布数据存放在 [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/) 的站点级存储中。请保留原站点。静态托管和单独拖放 `dist/` 不会部署后台。
 
-高级笔记系统：支持 EPUB/PDF 文本高亮划线、添加心得批注，并可一键将全书笔记导出为 Markdown 文件。
+## 内容管理
 
-📱 2. 全平台兼容与离线访问 (Smart Fallback)
-无论你使用什么设备，都能获得最佳体验：
+- 进入 `/admin/` 登录。书架管理可上传标准 EPUB、PDF，选择文件后自动识别书名、作者和封面。缺少书名时取文件名，PDF 使用首页作为封面。已在图床上传的书可选择「添加链接」，粘贴该图床的 `/file/` 直链，自动识别后核对并发布。仅在图床上传不会自动发布到小屋。也可以手动选择自定义封面或粘贴 HTTPS 直链。每本书上限 128 MiB，图片上限 4 MiB。本站书籍分片传输，读者打开时需下载完整文件。普通网页链接请选“访问网页”。外部电子书直链需要源站允许跨域读取。
+- 图文资料支持 Markdown、封面、正文插图、分类、草稿和下架。已发布随手记可复制链接。**发布即公开**。图片可粘贴[图床面板](https://cloudflare-imgbed-a5u.pages.dev/dashboard)内的图片直链。未配置图床令牌时，选文件后书籍和图片保存在本站。启用上传令牌后，默认发送到图床，上传前可切换为本站。图床上的草稿附件也能通过直链访问。下架不会删除外部文件。
+- 小屋设置中可以修改五款桌面项目的 HTTPS 下载链接，并用 BV 号或 B 站标准视频链接切换 IPControl 的宣传片。首页默认提供 6 本原创短篇与 3 篇示例图文，可一键隐藏。示例与封面、项目配图为此次新建的展示素材，未读取个人藏书或相册。
+- 公开书架采用 CSS 三维书本、纸张和木板，支持鼠标抽书、触屏切换和书名搜索。点击「全部书籍」，书封会从首页移到林间图书馆的木架上。支持按书名、作者、格式和在读进度筛选、切换目录及返回。翻页采用 StPageFlip，电脑双页、窄屏单页。键盘左右翻页，点击目录或输入页码跳转。EPUB 会安全重排正文和常见书内插图，不执行书中脚本，原版式、外部图片和受限内容可能无法显示。PDF 逐页渲染。原有划线和笔记请在本地书库使用。
+- 本地书库保留 `SomniaLibrary_v34`、`SomniaPrefs_v34` 以及原库名设置。同一浏览器、同一来源下可访问旧数据。浏览器内导出的索引不包含书籍原件。新后台不会自动读取本地书籍。
+- 目录备份导出书目、图文、设置和附件清单。请单独留存文件原件。[后台说明](backend/README.md)列出接口、存储、登录限制和清理规则。
 
-PC 端 (Chrome/Edge)：利用最新的 File System Access API，无缝扫描本地文件夹，不占用额外浏览器缓存空间。
+## 项目整合
 
-Mac 端 (Safari)：智能降级使用 webkitdirectory 文件夹导入。
+| 项目 | 在小屋中的使用方式 |
+| --- | --- |
+| Crous Library Pro · Huaben1.6 | `/library.html` 保留本机阅读、笔记、书签和创作工具。旧版说明归档在 [v3.4](docs/原书库-v3.4.md)，现行功能与限制以本页为准 |
+| CrousIMG | 依照原仓库的像素工坊改造。独立页面 `/projects/image/` 支持预设尺寸、边距、旋转、裁切与批量导出 ZIP |
+| HuaBen | 根据原有画本着色器整理。独立页面 `/projects/script/` 支持角色识别、合并、手动标色和富文本复制 |
+| SongDown | `/projects/audio/` 是本地轻量版，支持浏览器能解码的未加密音频转 PCM WAV 与试听。没有打包桌面客户端或原服务器环境 |
+| 《未读》 | 直接打开现有的公开试玩页面，素材与代码保持独立 |
+| IPControl | `/work/ipcontrol/` 支持 B 站播放、本站 1080p60 备用片源与章节跳转。下载链接待填 |
+| SFXhome | `/work/sfxhome/` 可试听三段合成音效和查看波形。Windows x64 1.2.0 |
+| RemoteControl | `/work/remote-control/` 提供网页触控板模拟区。局域网原型，未附客户端 |
+| LOL 冷却助手 | `/work/league-cooldown/` 可调整急速并换算冷却时间。Windows 分发版 2.2 |
+| YSMpro | `/work/ysmpro/` 按配音角色提取示例台词。Windows x64 2.1 |
 
-移动端 (iOS/Android)：响应式抽屉侧边栏，支持多文件直接导入。
+每款产品都有独立的 `/work/` 页面。图床仅在管理后台使用。IPControl 默认使用 [B 站投稿 BV1Jc2uz4Eiw](https://www.bilibili.com/video/BV1Jc2uz4Eiw/)，审核中或播放器不可用时可点「本站播放」。设置里填写其他 BV 号可以替换，清空时恢复默认。
 
-持久离线：在 Mac 和移动端导入的书籍，其文件实体（Blob）将永久加密缓存在本地 IndexedDB 中，断网环境下依然可以流畅阅读。
+### 分发安装包
 
-🛠️ 3. 内置 Crous 创意工具集
-不仅是阅读器，更是创作者的左膀右臂：
+源码包和 `release/独立分发包.zip` 分开交付。后者包含三个原件和 SHA-256 清单。安装包未运行。LOL 客户端内部分说明仍写着 2.1，YSMpro 附带第三方浏览器扩展。公开分发前请核对版本说明、第三方许可、联系方式及安装安全。
 
-像素工坊 (Pixel Workshop)：专业的图片批处理与排版工具。支持多图预览、自定义画布尺寸（A4/A5/各类相纸）、DPI设置、边距微调、一键旋转，最终批量导出为高清 PDF（非常适合漫画整理与打印排版）。
+- 在本机使用时，将分发包解压到项目根目录，保留 `installers/`，再构建。构建会核对允许的文件名、大小和 SHA-256，只复制匹配的原件到 `dist/downloads/`。未提供文件时跳过对应下载。
+- Git 部署时，安装包不进入源码仓库。将允许公开的原件放到单独的下载服务（如 GitHub Releases），在「后台 → 小屋设置 → 项目下载」填入 HTTPS 地址。保存后该项目优先使用外链，不显示本站文件的校验值。清空链接会恢复当次构建已附带的下载，没有随站文件时入口隐藏。
+- 升级版本时，同步修改 `scripts/installers.mjs`、`site/projects.js` 和 `scripts/e2e.mjs` 中的版本资料，确认链接对应同一版本。运行 `node scripts/installers.mjs` 重新打包分发附件。
 
-智能画本 (Smart Storybook)：为有声演播和剧本创作者打造。一键智能识别剧本角色并自动分配高亮颜色，支持手动着色微调，带格式复制到任何编辑器中。
+## 本机运行和测试
 
-🔐 4. 极致的隐私与数据安全
-零服务器交互：没有任何数据会被上传到云端，你的书库和笔记只存在于你设备的本地数据库（IndexedDB）中。
+需要 Node.js 22.14 或更新的兼容版本。执行 `npm ci`，在本机 `.env` 中设置独立的 `ADMIN_PASSWORD` 后执行 `npm run dev`。打开 [本机主页](http://127.0.0.1:4173/) 或 [本机后台](http://127.0.0.1:4173/admin/)。本地数据默认在 `.crous-data/`，不会带到生产。修改前端后重新执行构建，再刷新浏览器。请通过服务预览，直接双击源码 HTML 不会启动接口或加载构建文件。
 
-数据自由流转：支持一键导出/导入书库索引，随时备份或迁移你的阅读进度和藏书数据。
+| 命令 | 用途 |
+| --- | --- |
+| `npm run build` | 构建并检查页面入口和依赖资源 |
+| `npm test` | 本地后端自动化测试 |
+| `node backend/smoke.mjs` | 在本机运行 Netlify Blobs 模拟器与 HTTP 验收 |
+| `npm run test:browser` | 使用已安装的 Chrome 和临时数据验证管理、发布、阅读、分享与小屏操作 |
+| `npm run package` | 重新构建，并按白名单生成源码 ZIP，排除本机密钥、数据、缓存和依赖目录 |
 
-🚀 快速开始 (Usage)
-本项目的最大特色在于其极简的部署方式：
+## 设计与维护
 
-下载文件：获取 Somnia Library Pro.html 文件。
+项目级 [Codex 自定义角色](https://developers.openai.com/codex/subagents/) 在 `.codex/agents/`。可要求 `visual_designer` 复核页面与动效，或让 `webmaster` 复核上线和数据安全。角色说明分别在 [视觉设计师](agents/visual-designer.md)与[站长](agents/webmaster.md)。
 
-直接运行：使用任何现代浏览器（Chrome / Edge / Safari / Firefox）双击打开该 HTML 文件即可使用。
-
-部署至网站（可选）：你可以将该文件托管在 GitHub Pages、Vercel 等任何静态网页托管平台上，作为你的云端个人书库入口（数据依然保存在访问者的本地）。
-
-💻 技术栈 (Tech Stack)
-UI 框架：Tailwind CSS + 纯原生 CSS (跨组件隔离)
-
-图标库：FontAwesome
-
-核心依赖：
-
-pdf.js (PDF渲染)
-
-epub.js (EPUB解析引擎)
-
-marked.js (Markdown渲染)
-
-jsPDF (PDF生成与导出)
-
-本地存储：IndexedDB API, LocalStorage
-
-文件系统：File System Access API (Native Desktop) & Webkit Directory Fallback (Mobile/Safari)
-
-💖 赞赏与支持
-如果你觉得 Crous Library Pro 改善了你的阅读体验，或者提升了你的创作效率，欢迎点击侧边栏左下角的 「赞赏支持 Somnia」 请作者喝杯咖啡 ☕️，你的支持是我持续优化的最大动力！
+昼夜插画、书封和项目配图随站点提供。标题字形使用 Ma Shan Zheng 与 Noto Serif SC 的子集。构建时将字体与主要前端依赖的许可复制到 `dist/licenses/`。

@@ -1,0 +1,301 @@
+// Repeatable acceptance test. All content lives in a temporary directory.
+import {chromium} from 'playwright-core'
+import {server} from '../backend/dev.mjs'
+import {localStore} from '../backend/local-store.mjs'
+import {projects} from '../site/projects.js'
+import {mkdtemp,rm,readFile,stat} from 'node:fs/promises'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {randomBytes} from 'node:crypto'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+import JSZip from 'jszip'
+import {jsPDF} from 'jspdf'
+
+const dir=await mkdtemp(join(tmpdir(),'cabin-acceptance-'))
+const password=randomBytes(24).toString('hex')
+const app=server({env:{store:localStore(dir),password}})
+let browser
+const promo='BV1Qm4y1P7Rf'
+const ipControlUrl='https://example.org/cabin.zip'
+const installers={
+  sfxhome:'SFXhome-v1.2.0-20260714-Setup.exe',
+  'league-cooldown':'LeagueCooldown-v2.2.zip',
+  ysmpro:'YSMpro.zip'
+}
+// File names are deliberately unrelated to the titles in the books.
+const pdfInfo={title:'Paper Lanterns',author:'Cabin Press'}
+const epubInfo={title:'湖畔来信',author:'小屋编辑部'}
+
+async function epub(){
+  const zip=new JSZip()
+  zip.file('mimetype','application/epub+zip',{compression:'STORE'})
+  zip.file('META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+  zip.file('cover.webp',await readFile('site/assets/sunset.webp'))
+  const pages=[1,2,3,4]
+  zip.file('book.opf',`<package version="3.0" xmlns="http://www.idpf.org/2007/opf">
+    <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <dc:title>${epubInfo.title}</dc:title><dc:creator>${epubInfo.author}</dc:creator>
+    </metadata>
+    <manifest><item id="art" href="cover.webp" media-type="image/webp" properties="cover-image"/>
+    ${pages.map(n=>'<item id="c'+n+'" href="'+n+'.xhtml" media-type="application/xhtml+xml"/>').join('')}</manifest>
+    <spine>${pages.map(n=>'<itemref idref="c'+n+'"/>').join('')}</spine></package>`)
+  for(const n of pages)zip.file(n+'.xhtml','<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>章节 '+n+'</h1><p>书页测试</p><script>window.unexpected=true</script></body></html>')
+  return zip.generateAsync({type:'nodebuffer'})
+}
+function pdf(){
+  const file=new jsPDF()
+  file.setProperties(pdfInfo)
+  for(let n=0;n<4;n++){
+    if(n) file.addPage()
+    file.text('Page '+(n+1),10,40)
+  }
+  return Buffer.from(file.output('arraybuffer'))
+}
+
+async function checkWidths(page,route){
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:850})
+    await page.evaluate(()=>document.fonts.ready)
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),route+' overflows at '+width)
+  }
+}
+
+try{
+  app.listen(0,'127.0.0.1')
+  await once(app,'listening')
+  const base='http://127.0.0.1:'+app.address().port
+  browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'})
+  const failures=[]
+  const csp=[...(await readFile('netlify.toml','utf8')).matchAll(/Content-Security-Policy = "([^"]+)"/g)]
+  async function page(options={}){
+    const p=await browser.newPage({reducedMotion:'reduce',...options})
+    p.setDefaultTimeout(10000)
+    p.on('pageerror',err=>failures.push(err.message))
+    p.on('response',r=>{
+      if(r.status()>=400&&!(r.url().endsWith('/api/admin')&&r.status()===401))failures.push(r.status()+' '+r.url())
+    })
+    await p.route('**/*',async route=>{
+      const req=route.request(),url=req.url()
+      if(!url.startsWith(base+'/'))return route.abort()
+      if(req.resourceType()!=='document')return route.continue()
+      const response=await route.fetch()
+      return route.fulfill({response,headers:{...response.headers(),'content-security-policy':csp[Number(url.includes('/admin/'))][1],'referrer-policy':'no-referrer'}})
+    })
+    return p
+  }
+  const admin=await page(),guest=await page()
+  await guest.goto(base)
+  await guest.locator('.volume').first().waitFor()
+  assert.equal(await guest.locator('.volume').count(),6)
+  assert.equal(await guest.locator('#about p').innerText(),'我是绘可，开了一家影像馆。日常拍照、做设计，也喜欢把工作里重复的小事做成趁手的工具。')
+  assert.equal(await guest.locator('.hero .place').count(),0)
+  assert.match(await guest.locator('#clock').innerText(),/^\d{2}:\d{2}$/)
+  assert.equal(await guest.locator('.work').count(),10)
+  assert.doesNotMatch(await guest.locator('#projects').innerHTML(),/图床|imgbed|image[- ]?bed/i)
+  for(const [group,count] of Object.entries({desktop:5,web:4,story:1,all:10})){
+    const button=guest.locator('[data-group="'+group+'"]')
+    await button.click()
+    assert.equal(await button.getAttribute('aria-pressed'),'true')
+    assert.equal(await guest.locator('.work').count(),count)
+    const links=await guest.locator('.work .launch').evaluateAll(as=>as.map(a=>a.getAttribute('href')))
+    assert.deepEqual(links,projects.filter(p=>group==='all'||group===p.group).map(p=>p.detail))
+  }
+  for(const p of projects){
+    const card=guest.locator('.work-'+p.art)
+    assert.equal(await card.locator('.launch').getAttribute('href'),p.detail)
+    assert.equal(p.detail,'/work/'+p.slug+'/')
+    if(p.url) assert.equal(await card.locator('.source').getAttribute('href'),p.url)
+    else assert.equal(await card.locator('a').count(),1)
+    await card.locator('.launch').click()
+    await guest.waitForURL(base+p.detail)
+    assert.equal(await guest.locator('h1').innerText(),p.name)
+    if(p.url) assert.equal(await guest.getAttribute('.actions .button','href'),p.url)
+    if(p.slug==='ipcontrol'){
+      await guest.locator('#watch[href]').waitFor()
+      assert.equal(await guest.getAttribute('#watch','href'),'https://www.bilibili.com/video/BV1Jc2uz4Eiw/')
+      assert.match(await guest.getAttribute('#b-player iframe','src'),/^https:\/\/player\.bilibili\.com\/player\.html\?bvid=BV1Jc2uz4Eiw&/)
+      await guest.click('#local')
+      assert(await guest.isVisible('#film'))
+      const src=await guest.getAttribute('video#film[controls]','src')
+      assert.equal(src,'/assets/ipcontrol.mp4')
+      const clip=await guest.request.get(base+src,{headers:{Range:'bytes=0-31'}})
+      assert.equal(clip.status(),206)
+      assert.equal(clip.headers()['content-type'],'video/mp4')
+      assert.equal((await clip.body()).length,32)
+    }
+    await checkWidths(guest,p.detail)
+    const name=installers[p.slug]
+    const bundle=name && await stat('installers/'+name).catch(error=>{
+      if(error.code!=='ENOENT') throw error
+    })
+    const download=guest.locator('#download')
+    assert.equal(await download.isVisible(),Boolean(bundle),p.slug+' local download')
+    if(bundle){
+      const href=await download.getAttribute('href')
+      assert.equal(href,'/downloads/'+name)
+      const head=await guest.request.head(base+href)
+      assert.equal(head.status(),200)
+      assert.equal(Number(head.headers()['content-length']),bundle.size)
+      assert.equal(head.headers()['content-disposition'],'attachment')
+    }
+    await guest.setViewportSize({width:1280,height:720})
+    await guest.goto(base)
+  }
+  await guest.locator('#volumes .volume').first().waitFor()
+  await guest.click('#theme')
+  assert(await guest.locator('html.dark').count())
+  await guest.click('[data-search="all"]')
+  await guest.fill('.browse input','山居')
+  await guest.click('.result')
+  await guest.locator('.cr-next:enabled').waitFor()
+  await guest.keyboard.press('ArrowRight')
+  await guest.waitForFunction(()=>document.querySelector('.cr-go').value==='3')
+  await guest.keyboard.press('Escape')
+  await guest.locator('.cr-reader').waitFor({state:'detached'})
+
+  // Exercise an actual shared-book transition, then repeat with reduced motion and touch.
+  await guest.emulateMedia({reducedMotion:'no-preference'})
+  const libraryButton='[data-search="books"]'
+  await guest.click(libraryButton)
+  await guest.locator('.vl-room[open] .vl-panorama.vl-ready').waitFor()
+  assert.equal(await guest.locator('.vl-slot').count(),6)
+  await guest.waitForFunction(()=>document.querySelector('.vl-slot').getAnimations().every(a=>
+    a.effect.getTiming().iterations===Infinity || a.playState==='finished'))
+  await guest.click('.vl-filter[data-kind=reading]')
+  assert.equal(await guest.locator('.vl-slot').count(),1)
+  await guest.click('.vl-slot .volume')
+  await guest.waitForFunction(()=>document.querySelector('.cr-go')?.value==='3')
+  await guest.goBack()
+  await guest.locator('.cr-reader').waitFor({state:'detached'})
+  await guest.locator('.vl-room[open] .vl-ribbon').waitFor()
+  await guest.goBack()
+  await guest.locator('.vl-room').waitFor({state:'detached'})
+  assert(await guest.locator(libraryButton).evaluate(el=>el===document.activeElement))
+  await guest.emulateMedia({reducedMotion:'reduce'})
+
+  const mobile=await page({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  await mobile.goto(base)
+  await mobile.tap(libraryButton)
+  await mobile.locator('.vl-slot').first().waitFor()
+  assert.equal(await mobile.locator('.vl-slot').count(),6)
+  for(const width of [390,320]){
+    await mobile.setViewportSize({width,height:844})
+    assert(await mobile.locator('.vl-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth),'Library overflows at '+width)
+  }
+  await mobile.tap('.vl-view')
+  await mobile.fill('.vl-search input','浮光')
+  assert.equal(await mobile.locator('.vl-record').count(),1)
+  await mobile.tap('.vl-record')
+  await mobile.locator('.cr-next:enabled').waitFor()
+  await mobile.tap('.cr-next')
+  await mobile.waitForFunction(()=>document.querySelector('.cr-go').value==='2')
+  await mobile.tap('.cr-back')
+  await mobile.locator('.vl-record .vl-ribbon').waitFor()
+  assert.equal(await mobile.inputValue('.vl-search input'),'浮光')
+  await mobile.tap('.vl-clear')
+  assert.equal(await mobile.locator('.vl-record').count(),6)
+  await mobile.tap('.vl-back')
+  await mobile.locator('.vl-room').waitFor({state:'detached'})
+  await mobile.close()
+
+  await admin.goto(base+'/admin/')
+  await admin.fill('#password',password)
+  await admin.click('#login button[type=submit]')
+  await admin.click('[data-nav=settings]')
+  await admin.fill('[name=ipControlUrl]',ipControlUrl)
+  await admin.fill('[name=bilibili]',promo)
+  await admin.uncheck('[name=showSamples]')
+  await admin.click('#preferences button[type=submit]')
+  await admin.getByText('设置已保存',{exact:true}).waitFor()
+  await admin.click('[data-nav=books]')
+  async function add(name,buffer,mimeType,metadata){
+    await admin.click('#add')
+    await admin.setInputFiles('#book-file',{name,buffer,mimeType})
+    await admin.locator('#file-text',{hasText:name}).waitFor()
+    await admin.waitForFunction(()=>document.querySelector('#cover').value.startsWith('/api/files/') && document.querySelector('#preview-image').naturalWidth>0)
+    assert.equal(await admin.inputValue('#edit-form [name=title]'),metadata.title)
+    assert.equal(await admin.inputValue('#edit-form [name=author]'),metadata.author)
+    await admin.click('#publish')
+    await admin.locator('#collection').waitFor()
+  }
+  await add('纸页.pdf',pdf(),'application/pdf',pdfInfo)
+  await add('书信.epub',await epub(),'application/epub+zip',epubInfo)
+  await admin.click('#add')
+  await admin.fill('input[name=title]','外部阅读')
+  await admin.click('[data-source=link]')
+  await admin.fill('input[name=url]','https://example.org/read')
+  await admin.click('#publish')
+  await admin.locator('#collection').waitFor()
+  await admin.click('[data-nav=posts]')
+  await admin.click('#add')
+  await admin.fill('input[name=title]','图文验收')
+  await admin.fill('#content','**测试正文**<script>window.unexpected=true</script>')
+  await admin.setInputFiles('#inline-file','site/assets/sunset.webp')
+  await admin.waitForFunction(()=>document.querySelector('#content').value.includes('/api/files/'))
+  await admin.click('#draft')
+  await admin.locator('#collection').waitFor()
+  await guest.reload({waitUntil:'networkidle'})
+  assert.equal(await guest.locator('.volume').count(),3)
+  assert.equal(await guest.locator('.volume img').count(),2)
+  assert.equal(await guest.locator('.entry').count(),0)
+  await guest.click(libraryButton)
+  for(const [format,info] of [['pdf',pdfInfo],['epub',epubInfo]]){
+    await guest.click('.vl-filter[data-kind="'+format+'"]')
+    assert.equal(await guest.locator('.vl-slot').count(),1)
+    assert.equal(await guest.getAttribute('.vl-slot .volume','title'),info.title+' · '+info.author)
+  }
+  await guest.keyboard.press('Escape')
+  await guest.locator('.vl-room').waitFor({state:'detached'})
+  await guest.click('.work-6 .launch')
+  await guest.waitForURL(base+'/work/ipcontrol/')
+  await guest.locator('#download[href]').waitFor()
+  assert.equal(await guest.getAttribute('#download','href'),ipControlUrl)
+  await guest.locator('#watch[href]').waitFor()
+  assert.equal((await guest.getAttribute('#watch','href')).replace(/\/$/,''),'https://www.bilibili.com/video/'+promo)
+  await guest.goto(base)
+  admin.on('dialog',d=>d.accept())
+  await admin.click('.toggle')
+  await admin.locator('.status.live').first().waitFor()
+  await guest.reload()
+  await guest.click('.entry')
+  await guest.locator('.post article strong').waitFor()
+  await guest.locator('.post img').scrollIntoViewIfNeeded()
+  await guest.waitForFunction(()=>document.querySelector('.post img').naturalWidth>0)
+  assert.equal(await guest.locator('.post script').count(),0)
+  assert.match(guest.url(),/#note\//)
+  await guest.reload()
+  await guest.locator('.post article strong').waitFor()
+  await guest.click('#panel .close')
+  await guest.waitForURL('**/#notes')
+  await guest.click('.volume[title^="外部阅读"]')
+  assert.equal(await guest.getAttribute('#panel .pill','href'),'https://example.org/read')
+  await guest.keyboard.press('Escape')
+  for(const [name,selector] of [[epubInfo.title,'.cr-flow'],[pdfInfo.title,'.cr-plate img']]){
+    await guest.click('.volume[title^="'+name+'"]')
+    await guest.locator(selector).first().waitFor()
+    await guest.click('.cr-next')
+    await guest.waitForFunction(()=>document.querySelector('.cr-go').value==='3')
+    await guest.click('.cr-back')
+    assert.equal(await guest.evaluate(()=>window.unexpected),undefined)
+  }
+  for(const route of ['/','/projects/image/','/projects/script/','/projects/audio/','/library.html']){
+    await guest.goto(base+route)
+    await checkWidths(guest,route)
+  }
+  await guest.route('**/api/content',r=>r.abort(),{times:1})
+  await guest.goto(base)
+  await guest.locator('#notice button').waitFor()
+  assert.equal(await guest.locator('.volume').count(),0)
+  assert(await guest.isDisabled(libraryButton))
+  await guest.click('#notice button')
+  await guest.locator('.volume').first().waitFor()
+  assert(await guest.isEnabled(libraryButton))
+  assert.equal(await guest.locator('.volume').count(),3)
+  assert.deepEqual(failures,[])
+  console.log('Chrome acceptance passed, using isolated administrator and guest sessions.')
+}finally{
+  await browser?.close()
+  app.close()
+  await rm(dir,{force:true,recursive:true})
+}

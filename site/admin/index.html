@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#193e34">
+  <title>绘可后台 · 绘可小屋</title>
+  <link rel="icon" href="/assets/logo.svg">
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <section id="gate">
+    <div class="landscape">
+      <a class="brand" href="/"><img src="/assets/logo.svg" alt="">绘可小屋</a>
+      <span class="small">CROUS &nbsp; / &nbsp; STUDIO</span>
+    </div>
+    <div class="gate-panel">
+      <form id="login">
+        <span class="kicker">STUDIO</span>
+        <h1>绘可后台</h1>
+        <p class="muted" id="login-hint">登录后管理书架、图文和小屋设置。</p>
+        <label for="password">管理密码</label>
+        <input autocomplete="username" value="站长" type="text" readonly hidden>
+        <div class="secret">
+          <input id="password" type="password" required autocomplete="current-password" placeholder="输入管理密码">
+          <button id="reveal" type="button" class="icon" aria-label="显示密码"><i data-icon="Eye"></i></button>
+        </div>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button class="primary wide" type="submit" disabled>连接中…</button>
+        <a class="back" href="/"><i data-icon="ArrowLeft"></i>回到小屋</a>
+        <noscript>请允许浏览器运行 JavaScript。</noscript>
+      </form>
+    </div>
+  </section>
+
+  <div id="studio" hidden>
+    <aside>
+      <a class="brand" href="/"><img src="/assets/logo.svg" alt="">绘可小屋</a>
+      <nav aria-label="内容管理">
+        <button data-nav="books"><i data-icon="LibraryBig"></i>书架管理<span id="books-count"></span></button>
+        <button data-nav="posts"><i data-icon="FileText"></i>图文资料<span id="posts-count"></span></button>
+        <button data-nav="settings"><i data-icon="Settings2"></i>小屋设置</button>
+      </nav>
+      <div class="shortcuts">
+        <a href="/" target="_blank" rel="noopener">查看主页<i data-icon="ArrowUpRight"></i></a>
+        <a href="https://cloudflare-imgbed-a5u.pages.dev/dashboard" target="_blank" rel="noopener">图床后台<i data-icon="ArrowUpRight"></i></a>
+      </div>
+      <button id="logout"><i data-icon="LogOut"></i>退出登录</button>
+    </aside>
+
+    <main>
+      <section id="collection">
+        <header>
+          <div><span class="kicker" id="section-name"></span><h1 id="title"></h1></div>
+          <button id="add" class="primary"><i data-icon="Plus"></i><span></span></button>
+        </header>
+        <div class="tools">
+          <div class="filters" aria-label="发布状态">
+            <button data-filter="all" aria-pressed="true">全部</button>
+            <button data-filter="live" aria-pressed="false">已发布</button>
+            <button data-filter="draft" aria-pressed="false">草稿</button>
+          </div>
+          <label class="search"><i data-icon="Search"></i><input type="search" id="search" aria-label="搜索"></label>
+        </div>
+        <ul id="records"></ul>
+        <div class="blank" hidden>
+          <div class="medallion"><i data-icon="BookOpen"></i></div>
+          <h2></h2>
+          <p class="muted"></p>
+          <button type="button" class="outline"></button>
+        </div>
+      </section>
+
+      <section id="editor" hidden>
+        <button id="back" class="back"><i data-icon="ArrowLeft"></i><span>返回列表</span></button>
+        <header><h1 id="edit-title"></h1><span id="edit-state" class="status"></span></header>
+        <form id="edit-form">
+          <div class="edit-grid">
+            <div class="stack panel">
+              <div class="fields">
+                <label><span id="title-label">标题</span>
+                  <input name="title" maxlength="160" required>
+                </label>
+                <label class="only-book">作者<input name="author" maxlength="160" placeholder="可选"></label>
+                <label class="only-post">分类<input name="category" maxlength="64" placeholder="摄影、设计、随手记…"></label>
+              </div>
+
+              <div class="only-book">
+                <div class="row-label">阅读来源</div>
+                <div class="segments">
+                  <button type="button" data-source="file"><i data-icon="FileUp"></i>上传文件</button>
+                  <button type="button" data-source="link"><i data-icon="Link2"></i>添加链接</button>
+                </div>
+                <div id="book-storage" hidden>
+                  <label><input type="checkbox" id="use-imgbed" checked> 将新上传的书籍和封面存到图床</label>
+                  <p class="hint" id="storage-hint"></p>
+                </div>
+                <label class="drop" id="book-drop">
+                  <i data-icon="CloudUpload"></i>
+                  <strong id="file-text">点击或拖入书籍</strong>
+                  <span class="hint">PDF 或 EPUB，最大 128 MiB</span>
+                  <span class="hint">自动识别书名、作者和封面，保留手动填写的内容</span>
+                  <input type="file" id="book-file" aria-label="上传书籍" accept=".epub,.pdf">
+                </label>
+                <div id="book-link" class="fields">
+                  <label>书籍链接<input name="url" inputmode="url" maxlength="2048" placeholder="https://…"></label>
+                  <label>打开方式
+                    <select name="format">
+                      <option value="link">访问网页</option>
+                      <option value="pdf">PDF 阅读器</option>
+                      <option value="epub">EPUB 阅读器</option>
+                    </select>
+                  </label>
+                  <span class="hint">粘贴图床的 /file/ 书籍直链可自动识别书名、作者和封面。其他网站需允许跨域读取才能在线阅读。</span>
+                  <button type="button" class="text-btn" id="inspect-link" hidden>重新识别书籍</button>
+                </div>
+                <p id="book-status" class="hint" role="status"></p>
+              </div>
+
+              <div>
+                <label for="cover">封面图片</label>
+                <div class="input-action">
+                  <input id="cover" name="cover" inputmode="url" maxlength="2048" placeholder="粘贴图片直链，或上传图片">
+                  <label class="outline file"><i data-icon="ImageUp"></i>上传<input id="cover-file" type="file" aria-label="上传封面" accept=".png,.jpg,.jpeg,.webp,.gif,.avif"></label>
+                </div>
+                <p class="hint" id="image-hint"></p>
+                <a class="inline-link" href="https://cloudflare-imgbed-a5u.pages.dev/dashboard" target="_blank" rel="noopener">打开图床后台<i data-icon="ArrowUpRight"></i></a>
+              </div>
+              <label class="only-book">书籍简介<textarea name="description" maxlength="4000" rows="5" placeholder="写下这本书的看点…"></textarea></label>
+              <div class="only-post">
+                <div class="line">
+                  <label for="content">正文</label>
+                  <div class="inserts">
+                    <button type="button" class="text-btn" id="insert-link"><i data-icon="Link2"></i>图片链接</button>
+                    <label class="text-btn file"><i data-icon="ImagePlus"></i>插入图片<input id="inline-file" type="file" aria-label="上传正文图片" accept=".png,.jpg,.jpeg,.webp,.gif,.avif"></label>
+                  </div>
+                </div>
+                <textarea name="content" id="content" rows="13" maxlength="100000" placeholder="写下文字，或插入图片。支持 Markdown。"></textarea>
+                <span class="hint">图片格式为 ![说明](图片链接) 。点预览区的链接会在新标签页打开。</span>
+              </div>
+            </div>
+
+            <div class="preview">
+              <div class="line"><span><i data-icon="Eye"></i>内容预览</span></div>
+              <article>
+                <div class="cover"><img id="preview-image" alt="封面预览" hidden><i data-icon="BookOpen"></i></div>
+                <h2 id="preview-title"></h2>
+                <p id="preview-meta"></p>
+                <div id="preview-body"></div>
+              </article>
+            </div>
+          </div>
+
+          <div class="actions">
+            <div class="progress" id="upload-progress" hidden>
+              <span id="progress-text" role="status"></span>
+              <progress max="100" value="0"></progress>
+              <button id="cancel-upload" class="icon" type="button" aria-label="取消上传"><i data-icon="X"></i></button>
+            </div>
+            <span id="dirty-state"></span>
+            <button type="submit" value="draft" class="outline" id="draft">保存草稿</button>
+            <button type="submit" value="live" class="primary" id="publish">发布</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="settings" hidden>
+        <header><div><span class="kicker">PREFERENCES</span><h1>小屋设置</h1></div></header>
+        <form id="preferences" class="panel stack">
+          <h2>主页展示</h2>
+          <label class="check-line">
+            <input type="checkbox" name="showSamples">
+            <span>展示试读书籍与示例图文</span>
+          </label>
+          <section aria-labelledby="download-title">
+            <h2 id="download-title">项目下载</h2>
+            <p class="hint">保存后链接将公开。请填写可分享的 HTTPS 地址，留空时优先使用随站分发的同版本安装包。没有安装包时隐藏下载入口。</p>
+            <div class="project-downloads">
+              <label>IPControl 下载链接<input type="url" name="ipControlUrl" placeholder="https://…" maxlength="2048"></label>
+              <label>SFXhome 下载链接<input type="url" data-project-link name="sfxhome" placeholder="https://…" maxlength="2048"></label>
+              <label>RemoteControl 下载链接<input type="url" data-project-link name="remote-control" placeholder="https://…" maxlength="2048"></label>
+              <label>LOL 冷却助手下载链接<input type="url" data-project-link name="league-cooldown" placeholder="https://…" maxlength="2048"></label>
+              <label>YSMpro 下载链接<input type="url" data-project-link name="ysmpro" placeholder="https://…" maxlength="2048"></label>
+            </div>
+          </section>
+          <section aria-labelledby="promo-title">
+            <h2 id="promo-title">IPControl 宣传片</h2>
+            <p class="hint">填入 BV 号或完整的 B 站视频链接。保存后只公开 BV 号。留空使用 <a class="inline-link" href="https://www.bilibili.com/video/BV1Jc2uz4Eiw/" target="_blank" rel="noreferrer">默认宣传片 BV1Jc2uz4Eiw</a>。</p>
+            <label>B 站视频<input name="bilibili" data-project-link placeholder="BV 号或 https://www.bilibili.com/video/BV…" maxlength="2048" autocapitalize="off" spellcheck="false"></label>
+          </section>
+          <button class="primary" type="submit">保存设置</button>
+        </form>
+        <section class="panel maintenance">
+          <h2>备份与清理</h2>
+          <div>
+            <div><h3>目录备份</h3><p>保存全部书目、图文、展示设置和文件清单。请另外保存图片和书籍原件。</p></div>
+            <button class="outline" id="backup"><i data-icon="Download"></i>导出 JSON</button>
+          </div>
+          <div>
+            <div><h3>无引用文件</h3><p>清理连续 24 小时未被引用的本站上传文件，保留所有已发布和草稿中的资源。图床原件需在图床管理。</p></div>
+            <button class="outline danger" id="cleanup"><i data-icon="Eraser"></i>清理文件</button>
+          </div>
+          <a class="inline-link" href="https://cloudflare-imgbed-a5u.pages.dev/dashboard" target="_blank" rel="noopener">打开图床后台<i data-icon="ArrowUpRight"></i></a>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="image-dialog" aria-labelledby="dialog-title">
+    <form method="dialog" class="stack">
+      <h2 id="dialog-title">插入图片链接</h2>
+      <label>图片直链<input type="url" id="image-url" required maxlength="2048" placeholder="https://…"></label>
+      <label>图片说明<input id="image-alt" maxlength="100" placeholder="可选"></label>
+      <div class="line">
+        <button type="button" class="outline" id="cancel-image">取消</button>
+        <button type="submit" class="primary">插入正文</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

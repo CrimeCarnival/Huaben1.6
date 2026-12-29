@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="在本机管理藏书、整理剧本与制作图片 PDF。书籍、笔记和阅读进度保存在此浏览器。">
+    <meta name="referrer" content="no-referrer">
+    <title>本地书库 · 绘可小屋</title>
+    <link href="/vendor/tailwind.min.css" rel="stylesheet">
+    <link href="/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+    <script defer src="/vendor/jszip.min.js"></script>
+    <script defer src="/vendor/jspdf.umd.min.js"></script>
+    <script defer src="/vendor/epub.min.js"></script>
+    <script defer src="/vendor/marked.umd.js"></script>
+    <script defer src="/vendor/purify.min.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background-color: #f5f5f7; overflow: hidden; height: 100vh; height: 100dvh; color: #1d1d1f; }
+
+        /* 侧边栏移动端适配 */
+        .sidebar { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); border-right: 1px solid rgba(0,0,0,0.05); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); width: 280px; }
+        
+        .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 1.5rem; padding: 1.5rem; }
+        
+        #viewer-main { position: fixed; inset: 0; background: white; z-index: 1000; display: none; flex-direction: column; }
+        .slide-panel { position: absolute; top: 56px; width: 300px; max-width: 85vw; height: calc(100% - 56px); background: white; box-shadow: -15px 0 30px rgba(0,0,0,0.05); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1100; overflow-y: auto; }
+        #toc-panel { left: -300px; border-right: 1px solid #eee; box-shadow: 15px 0 30px rgba(0,0,0,0.05); }
+        #toc-panel.active { left: 0; }
+        #settings-panel { right: -300px; border-left: 1px solid #eee; }
+        #settings-panel.active { right: 0; }
+        #notes-panel { right: -300px; border-left: 1px solid #eee; }
+        #notes-panel.active { right: 0; }
+
+        /* ---------------- 核心排版与页边距修复 ---------------- */
+        #render-area { flex: 1; width: 100%; height: 100%; position: relative; overflow: hidden; box-sizing: border-box; }
+        
+        /* 强制给 EPUB 和 PDF 容器底部增加内边距，确保文字绝对不遮挡阅读进度 */
+        #epub-viewer { width: 100%; height: 100%; padding-bottom: 50px; box-sizing: border-box; }
+        #pdf-viewer { width: 100%; height: 100%; padding-bottom: 80px; box-sizing: border-box; }
+
+        /* TXT与MD的排版：左右大边距(版心设计)，底部加大防遮挡留白 */
+        #txt-viewer, #md-viewer { 
+            width: 100%; height: 100%; 
+            padding: 100px 25% 120px; /* PC端：顶部100px，左右25%，底部留白120px */
+            overflow-y: auto; 
+            line-height: 1.8; 
+            font-size: 18px; 
+            white-space: pre-wrap; 
+            display: none; 
+            word-break: break-all; 
+            box-sizing: border-box; /* 核心修复点 */
+        }
+        @media (max-width: 768px) { 
+            #txt-viewer, #md-viewer { padding: 40px 6vw 100px; /* 移动端边距适度缩小 */ } 
+        }
+
+        #md-viewer { white-space: normal; }
+        #md-viewer h1 { font-size: 2em; font-weight: bold; margin-bottom: 1em; border-bottom: 1px solid #eee; padding-bottom: 0.3em; }
+        #md-viewer blockquote { border-left: 4px solid #3b82f6; padding-left: 1em; color: #666; background: #f8fafc; padding: 10px; border-radius: 4px; }
+        
+        .flip-zone { position: absolute; top: 56px; bottom: 0; width: 50px; z-index: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; color: #2563eb; transition: 0.3s; }
+        .flip-zone:hover { opacity: 1; background: rgba(37, 99, 235, 0.05); }
+        .flip-left { left: 0; } .flip-right { right: 0; } 
+
+        .book-card .cover-box { aspect-ratio: 3/4.2; border-radius: 12px; overflow: hidden; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,0.05); transition: 0.3s; background: #e5e7eb; }
+        .book-card:hover .cover-box { transform: translateY(-8px); box-shadow: 0 15px 30px rgba(0,0,0,0.15); }
+        .no-cover-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; font-size: 10px; font-weight: bold; color: #888; writing-mode: vertical-rl; background: #eee; }
+
+        .tag-pill { font-size: 9px; padding: 3px 8px; border-radius: 6px; background: #ebf4ff; color: #2563eb; margin: 2px; display: inline-block; cursor: pointer; }
+        .note-card { padding: 15px; border-bottom: 1px solid #f3f4f6; transition: 0.2s; }
+        .note-card:hover { background: #f9fafb; }
+
+        #hl-floating-btn { position: absolute; z-index: 2000; background: #2563eb; color: white; padding: 8px 16px; border-radius: 20px; font-size: 11px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(37,99,235,0.3); transform: translateX(-50%); transition: opacity 0.2s; }
+        #hl-floating-btn:hover { background: #1d4ed8; }
+
+        body.night-mode #viewer-main { background: #1a1a1a !important; }
+        body.night-mode .h-14, body.night-mode .slide-panel { background: #262626 !important; border-color: #333 !important; color: #eee !important; }
+        body.night-mode #txt-viewer, body.night-mode #md-viewer { color: #d1d1d6 !important; background: #1a1a1a !important; }
+        
+        .theme-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #ddd; cursor: pointer; position: relative; }
+        .theme-btn.active { border-color: #2563eb; transform: scale(1.15); box-shadow: 0 0 10px rgba(37,99,235,0.3); }
+        .theme-btn.active::after { content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #2563eb; font-weight: bold; }
+
+        /* ---------------- Crous 工具集特定样式 ---------------- */
+        :root {
+            --crous-primary: #10b981;
+            --crous-primary-hover: #059669;
+            --crous-secondary: #3b82f6;
+            --crous-secondary-hover: #2563eb;
+            --crous-card-bg: #ffffff;
+            --crous-text: #1f2937;
+            --crous-text-muted: #6b7280;
+            --crous-border: #e5e7eb;
+            --crous-radius: 12px;
+            --crous-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .tool-card { background: var(--crous-card-bg); padding: 30px; border-radius: var(--crous-radius); box-shadow: var(--crous-shadow); margin-bottom: 30px; color: var(--crous-text); }
+        .crousimg-layout { display: grid; grid-template-columns: 400px 1fr; gap: 30px; }
+        @media (max-width: 1024px) { .crousimg-layout { grid-template-columns: 1fr; } }
+        .control-section { display: flex; flex-direction: column; gap: 20px; }
+
+        .file-upload-group { background: #f9fafb; border: 2px dashed var(--crous-border); border-radius: var(--crous-radius); padding: 20px; text-align: center; transition: border-color 0.3s; }
+        .file-upload-group:hover { border-color: var(--crous-primary); }
+        .file-upload-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; color: var(--crous-text-muted); }
+        .file-upload-group input[type="file"] { width: 100%; font-size: 14px; }
+        .file-upload-group input[type="file"]::file-selector-button { background-color: white; border: 1px solid var(--crous-border); border-radius: 6px; padding: 6px 12px; margin-right: 10px; cursor: pointer; transition: 0.2s; font-weight: 500; }
+
+        .thumbnails { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px; max-height: 220px; overflow-y: auto; border: 1px solid var(--crous-border); padding: 15px; border-radius: var(--crous-radius); background: #fff; margin-bottom: 10px; }
+        .thumb-item { position: relative; width: 100%; aspect-ratio: 1; cursor: pointer; transition: transform 0.2s; }
+        .thumb-item:hover { transform: translateY(-2px); }
+        .thumb-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; border: 1px solid var(--crous-border); transition: all 0.2s ease; }
+        .thumb-item.selected img { border-color: transparent; box-shadow: 0 0 0 3px var(--crous-primary), 0 4px 10px rgba(16, 185, 129, 0.3); }
+        .delete-btn { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; background-color: #ef4444; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; cursor: pointer; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2); opacity: 0; transition: all 0.2s; z-index: 2; }
+        .thumb-item:hover .delete-btn, .thumb-item.selected .delete-btn { opacity: 1; }
+        .delete-btn:hover { background-color: #dc2626; transform: scale(1.1); }
+
+        .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+        .control-item { display: flex; flex-direction: column; gap: 5px; }
+        .control-item label, .tool-card label { font-size: 13px; font-weight: 600; }
+        .tool-card input[type="number"], .tool-card select, .tool-card input[type="text"] { padding: 10px; border: 1px solid var(--crous-border); border-radius: 8px; width: 100%; }
+        .tool-card input:focus, .tool-card select:focus { outline: none; border-color: var(--crous-primary); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
+        
+        .crousimg-button, .hb-button { padding: 12px; background: var(--crous-primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.2s; width: 100%; }
+        .crousimg-button:hover, .hb-button:hover { background: var(--crous-primary-hover); transform: translateY(-1px); }
+        .preset-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+        .preset-buttons .crousimg-button { background: white; color: var(--crous-text); border: 1px solid var(--crous-border); padding: 8px; font-size: 13px; font-weight: 500; }
+        .preset-buttons .crousimg-button:hover { border-color: var(--crous-secondary); color: var(--crous-secondary); background: rgba(59, 130, 246, 0.05); }
+        #exportButton { background: var(--crous-secondary); margin-top: 15px; }
+        #exportButton:hover { background: var(--crous-secondary-hover); }
+
+        .margin-controls-group { background: #f9fafb; padding: 15px; border-radius: 8px; border: 1px solid var(--crous-border); margin-top: 15px; }
+        .margin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .margin-item { display: flex; align-items: center; gap: 8px; }
+        .margin-item span { font-size: 12px; width: 15px; color: var(--crous-text-muted); }
+
+        .preview-container { background: #eef2f6; border: 1px solid var(--crous-border); border-radius: var(--crous-radius); padding: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 600px; position: sticky; top: 20px; }
+        .preview-header { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 20px; }
+        .nav-btn { background: white; border: 1px solid var(--crous-border); padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--crous-text); transition: all 0.2s; display: flex; align-items: center; gap: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .nav-btn:hover:not(:disabled) { background: #f9fafb; border-color: var(--crous-primary); color: var(--crous-primary); }
+        .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; background: #f3f4f6; }
+
+        .preview-wrapper { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15); background: white; line-height: 0; transition: all 0.3s; }
+        .preview-container img { max-width: 100%; max-height: 70vh; display: block; }
+        .preview-info { margin-top: 20px; display: flex; gap: 15px; }
+        .preview-tag { background: rgba(255,255,255,0.9); border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-family: monospace; }
+        .progress-bar-container { height: 6px; background: #e5e7eb; border-radius: 10px; overflow: hidden; margin-top: 15px; opacity: 0; transition: opacity 0.3s; }
+        .progress-bar-container.show { opacity: 1; }
+        .progress-bar { height: 100%; background: linear-gradient(90deg, var(--crous-secondary), var(--crous-primary)); width: 0%; transition: width 0.2s linear; }
+
+        .hb-container { gap: 20px; display: flex; flex-direction: column; }
+        .hb-textarea { width: 100%; height: 200px; padding: 20px; font-size: 16px; border: 1px solid var(--crous-border); border-radius: var(--crous-radius); resize: vertical; font-family: inherit; }
+        .hb-textarea:focus { outline: none; border-color: var(--crous-primary); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
+        .hb-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #f9fafb; padding: 15px; border-radius: var(--crous-radius); border: 1px solid var(--crous-border); }
+        #output { width: 100%; min-height: 300px; padding: 30px; background: #fff; border: 1px solid var(--crous-border); border-radius: var(--crous-radius); line-height: 1.8; font-size: 18px; white-space: pre-wrap; word-wrap: break-word; }
+        .role-legend { background: #fff; padding: 20px; border-radius: var(--crous-radius); border: 1px solid var(--crous-border); margin-top: 20px; }
+        .role-item { display: flex; align-items: center; padding: 10px; border-bottom: 1px solid #f3f4f6; }
+        .btn-apply { background: var(--crous-primary); width: auto; padding: 6px 12px; font-size: 12px; border: none; color: white; border-radius: 4px; cursor: pointer; }
+        .ai-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 16px; background-color: #fff; border: 1px solid var(--crous-primary); color: var(--crous-primary); text-decoration: none; border-radius: 20px; font-size: 13px; font-weight: 600; transition: all 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .ai-link:hover { background-color: var(--crous-primary); color: white; transform: translateY(-1px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        /* 本地工具与移动端布局 */
+        :root { --ink:#183e33; --forest:#285744; --paper:#f8f6ef; --crous-primary:#285744; --crous-primary-hover:#19362d; --crous-secondary:#285744; --crous-secondary-hover:#19362d; }
+        main.bg-gray-50, main > header { background:var(--paper); }
+        .sidebar { flex-shrink:0; max-width:92vw; }
+        .sidebar > nav { min-height:80px; }
+        #libName { background:none; color:var(--ink); font:700 26px/1.3 "Songti SC",STSong,serif; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+        #sidebar #searchInput { background:#f2f4ef; }
+        #sidebar nav button[aria-current], #currentCategory { color:var(--forest); }
+        #currentCategory { font-size:14px; letter-spacing:.03em; font-style:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        main > header > div, .control-item, .preview-section, .control-section, .margin-item { min-width:0; }
+        .cabin-home, .import-books { display:inline-flex; align-items:center; justify-content:center; border-radius:10px; min-height:42px; font-size:13px; font-weight:600; }
+        .cabin-home { gap:8px; color:var(--forest); margin-left:12px; white-space:nowrap; }
+        .cabin-home:hover { text-decoration:underline; text-underline-offset:4px; }
+        .import-books { color:white; background:var(--forest); }
+        .import-books:hover { background:var(--ink); }
+        .library-empty { grid-column:1/-1; text-align:center; padding:clamp(32px,15vh,174px) 10px; color:var(--ink); }
+        .library-empty h3 { font:700 clamp(24px,4vw,38px)/1.3 "Songti SC",STSong,serif; }
+        .library-empty p { max-width:33em; margin:16px auto 24px; line-height:1.9; color:#526158; font-size:14px; }
+        .library-empty button { padding:0 18px; }
+        .book-card { text-align:left; }
+        .book-card .cover-box { display:block; width:100%; }
+        .book-title { font-size:13px; overflow-wrap:anywhere; text-align:left; color:var(--ink); line-height:1.6; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+        .tag-pill { font-size:12px; overflow-wrap:anywhere; max-width:100%; }
+        :is(button,a,input,textarea,select,[tabindex]):focus-visible { outline:2px solid var(--forest) !important; outline-offset:3px; }
+        #mobileOverlay, #scanOverlay, #donateModal { background:rgba(15,30,24,.45); }
+        #scanOverlay { z-index:5000; }
+        #donateModal { z-index:6000; }
+        #viewer-main .slide-panel:not(.active) { visibility:hidden; }
+        #viewer-main .h-14 { flex-shrink:0; }
+        #render-area { min-height:0; }
+        #epub-viewer { height:calc(100% - 44px); padding:0; }
+        #pdf-viewer { align-items:stretch; padding-bottom:44px; background:#ebece7; }
+        .pdf-spread { display:flex; flex-shrink:0; gap:16px; align-items:flex-start; padding:14px; margin:auto; }
+        .pdf-spread canvas { flex-shrink:0; box-shadow:0 4px 20px rgba(0,0,0,.1); background:#fff; }
+        #progTag { color:#45554e; font-size:12px; padding:4px 12px; border-radius:8px; background:rgba(248,248,245,.92); }
+        .flip-zone { width:clamp(24px,4vw,50px); }
+        .note-card textarea { color:#222; font-size:14px; }
+        .night-mode #pdf-viewer { background:#191919; }
+        .night-mode #notesList button, .night-mode #settings-panel label { color:#d1d5db; }
+        .night-mode .note-card:hover { background:#333; }
+        .night-mode #settings-panel input { color:#111; }
+        .night-mode .slide-panel .text-gray-400 { color:#ddd; }
+        #md-viewer pre, #md-viewer table { overflow:auto; display:block; }
+        #md-viewer :is(h2,h3,h4) { font-size:1.3em; font-weight:bold; margin:1.2em 0 .5em; }
+        #md-viewer a { color:inherit; text-decoration:underline; }
+        #md-viewer p { margin-bottom:1em; }
+        #md-viewer ul, #md-viewer ol { padding-left:1.5em; list-style:revert; }
+        .role-name { min-width:0; overflow-wrap:anywhere; }
+        .role-item input[type=text] { width:88px; }
+        .tool-card h3 { margin-bottom:14px; font-weight:600; }
+        .preview-info { flex-wrap:wrap; justify-content:center; }
+        .preview-wrapper { max-width:100%; }
+        .preview-wrapper img { object-fit:contain; }
+        @media (max-width:1200px) { .crousimg-layout { grid-template-columns:minmax(0,1fr); gap:0; } .preview-container { min-height:300px; } }
+        @media (max-width:767px) {
+            #view-hb16, #view-crousimg { padding:12px !important; }
+            .tool-card, .preview-container, .hb-controls, .role-legend, #output { padding:14px; }
+            .tool-card { margin-bottom:14px; }
+            .sidebar > .p-8 { padding:20px 22px 12px; }
+            .sidebar nav { overscroll-behavior:contain; }
+            #viewer-main > .h-14 { padding:0 8px; }
+            #readerTitle { position:absolute; width:1px; overflow:hidden; clip-path:inset(50%); }
+            #viewer-main > .h-14 > div > button { min-height:42px; white-space:nowrap; }
+            #viewer-main > .h-14 .space-x-2 > *, #viewer-main > .h-14 .space-x-3 > * { margin-left:2px; }
+            .preview-header .nav-btn { padding:8px; }
+            .controls-grid > div:last-child { grid-column:1/-1; }
+            .role-item { padding:8px 0; gap:6px; flex-wrap:wrap; }
+            .role-item > * { margin:0; }
+            .library-grid { gap:16px; padding:16px; grid-template-columns:repeat(auto-fill,minmax(126px,1fr)); }
+        }
+        @media (max-height:530px) { .sidebar { overflow:auto; } .sidebar > nav { min-height:180px; } }
+        @media (prefers-reduced-motion:reduce) { *, *::before, *::after { transition-duration:0s !important; } }
+    </style>
+</head>
+<body class="flex relative">
+
+    <div id="mobileOverlay" class="fixed inset-0 bg-black/40 z-20 hidden md:hidden transition-opacity" onclick="toggleSidebar()"></div>
+
+    <div id="hl-floating-btn" class="hidden" onclick="executeHighlight()">
+        <i class="fas fa-highlighter mr-1"></i> 划线笔记
+    </div>
+
+    <aside id="sidebar" class="sidebar flex flex-col h-full fixed md:relative z-30 transform -translate-x-full md:translate-x-0">
+        <div class="p-8 pb-4">
+            <h1 id="libName" title="单击修改本机书库名称" tabindex="0" onkeydown="if(event.key==='Enter') handleRename()" onclick="handleRename()" class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent cursor-pointer">绘可小屋</h1>
+        </div>
+        
+        <div class="px-6 pb-2">
+            <div class="relative">
+                <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-xs"></i>
+                <input type="text" id="searchInput" aria-label="搜索藏书" oninput="showFilteredBooks()" placeholder="搜索藏书..." class="w-full bg-gray-100/80 border border-transparent focus:border-blue-200 focus:bg-white rounded-xl py-2 pl-8 pr-3 text-xs outline-none transition shadow-sm placeholder-gray-400 text-gray-600">
+            </div>
+        </div>
+
+        <nav class="flex-1 px-4 space-y-1 overflow-y-auto mt-2">
+            <button id="nav-library" onclick="switchMainView('library')" class="w-full text-left px-4 py-3 text-sm font-semibold rounded-2xl transition bg-white text-blue-600 shadow-sm"><i class="fas fa-layer-group w-8"></i> 全部藏书</button>
+            
+            <div class="pt-4 pb-2 px-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-2">Crous 工具集</div>
+            <button id="nav-crousimg" onclick="switchMainView('crousimg')" class="w-full text-left px-4 py-3 text-sm font-semibold rounded-2xl text-gray-500 hover:bg-white hover:text-green-600 transition"><i class="fas fa-camera-retro w-8"></i> 像素工坊</button>
+            <button id="nav-hb16" onclick="switchMainView('hb16')" class="w-full text-left px-4 py-3 text-sm font-semibold rounded-2xl text-gray-500 hover:bg-white hover:text-purple-600 transition"><i class="fas fa-file-audio w-8"></i> 智能画本</button>
+
+            <a href="https://z-lib.fm/" target="_blank" rel="noopener noreferrer" class="w-full flex items-center px-4 py-3 text-sm font-semibold rounded-2xl text-gray-400 hover:bg-white hover:text-blue-500 transition group mt-4"><i class="fas fa-globe w-8 opacity-40 group-hover:opacity-100"></i> Z-Library</a>
+            <div class="pt-6 pb-2 px-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest">分类标签</div>
+            <div id="tagList" class="flex flex-wrap px-4 gap-1"></div>
+            <div class="pt-6 pb-2 px-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest">子目录</div>
+            <div id="dirList" class="space-y-1"></div>
+        </nav>
+        
+        <div class="p-4 border-t border-gray-100 bg-white">
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button class="import-books" onclick="pickBooks()"><i class="fas fa-file-import mr-1"></i> 添加书籍</button>
+                <button class="import-books" onclick="triggerScan()"><i class="fas fa-folder-plus mr-1"></i> 扫描目录</button>
+            </div>
+            <input type="file" id="fallbackDirInput" webkitdirectory directory multiple accept=".epub,.pdf,.txt,.md" class="hidden" onchange="handleFallbackImport(event)">
+            <input type="file" id="fallbackFileInput" multiple accept=".epub,.pdf,.txt,.md" class="hidden" onchange="handleFallbackImport(event)">
+            
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button onclick="exportIndexOnly()" class="py-2 bg-gray-50 text-gray-500 hover:bg-gray-100 transition rounded-xl text-[10px] font-bold">导出索引</button>
+                <button onclick="document.getElementById('importInput').click()" class="py-2 bg-gray-50 text-gray-500 hover:bg-gray-100 transition rounded-xl text-[10px] font-bold">导入索引</button>
+            </div>
+            <input type="file" id="importInput" class="hidden" accept=".json" onchange="importIndexOnly(event)">
+
+            <button onclick="clearCache()" class="w-full text-xs text-red-500 py-2">清空本机书库</button>
+            <button onclick="document.getElementById('donateModal').classList.remove('hidden')" class="w-full py-2 text-[10px] font-bold text-gray-400 hover:text-pink-500 transition mt-1 flex items-center justify-center">
+                <i class="fas fa-coffee mr-1.5"></i> 赞赏支持 Crous
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 overflow-y-auto bg-gray-50 relative min-w-0">
+        <header class="h-16 px-4 md:px-8 flex items-center justify-between sticky top-0 bg-gray-50/80 backdrop-blur-md z-10">
+            <div class="flex items-center gap-3">
+                <button aria-label="切换侧栏" id="menu-button" aria-controls="sidebar" aria-expanded="false" onclick="toggleSidebar()" class="md:hidden w-8 h-8 flex items-center justify-center rounded-lg bg-white shadow-sm text-gray-500 hover:text-blue-600 focus:outline-none">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h2 id="currentCategory" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest italic">Stable v3.4</h2>
+            </div>
+            <a href="/" class="cabin-home"><i class="fas fa-arrow-left" aria-hidden="true"></i> 返回绘可小屋</a>
+        </header>
+        
+        <div id="view-library">
+            <div id="libraryGrid" class="library-grid" aria-live="polite"></div>
+        </div>
+
+        <div id="view-crousimg" style="display: none; padding: 20px; max-width: 1280px; margin: 0 auto;">
+            <div class="crousimg-layout">
+                <div class="control-section">
+                    <div class="tool-card">
+                        <h3 style="margin-top:0;">📂 图片选择</h3>
+                        <div class="file-upload-group">
+                            <label>导入图片 (支持累加)</label>
+                            <input type="file" id="fileInput" multiple accept="image/*">
+                            <div style="height:10px"></div>
+                            <input type="file" id="folderInput" webkitdirectory directory multiple accept="image/*" style="display:none">
+                            <button class="crousimg-button" onclick="document.getElementById('folderInput').click()" style="background:#fff; color:#333; border:1px solid #ccc;">📂 导入文件夹</button>
+                        </div>
+                        <div class="thumbnails" id="thumbnails">
+                            <div style="grid-column: 1/-1; text-align: center; padding: 20px; color: #9ca3af; font-size: 13px;">暂无图片，请上传</div>
+                        </div>
+                    </div>
+
+                    <div class="tool-card">
+                        <h3 style="margin-top:0;">⚙️ 参数设置</h3>
+                        <label style="display:block; margin-bottom:8px;">快速尺寸</label>
+                        <div class="preset-buttons">
+                            <button class="crousimg-button" data-preset="A5">A5</button>
+                            <button class="crousimg-button" data-preset="A4">A4</button>
+                            <button class="crousimg-button" data-preset="A3">A3</button>
+                            <button class="crousimg-button" data-preset="3inch">3寸</button>
+                            <button class="crousimg-button" data-preset="5inch">5寸</button>
+                            <button class="crousimg-button" data-preset="6inch">6寸</button>
+                        </div>
+                        <select id="presetSelect" style="margin-bottom: 15px;">
+                            <option value="">更多尺寸...</option>
+                            <option value="A2">A2 (42×59.4)</option>
+                            <option value="A1">A1 (59.4×84.1)</option>
+                            <option value="1inch">1寸 (2.5×3.5)</option>
+                            <option value="2inch">2寸 (3.5×4.5)</option>
+                            <option value="7inch">7寸 (12.7×17.8)</option>
+                            <option value="8inch">8寸 (15.2×20.3)</option>
+                            <option value="10inch">10寸 (20.3×25.4)</option>
+                            <option value="12inch">12寸 (25.4×30.5)</option>
+                            <option value="14inch">14寸 (28×35.6)</option>
+                            <option value="16inch">16寸 (30.5×40.6)</option>
+                            <option value="18inch">18寸 (35.6×45.7)</option>
+                            <option value="20inch">20寸 (40.6×50.8)</option>
+                            <option value="24inch">24寸 (50.8×61)</option>
+                            <option value="30inch">30寸 (61×76.2)</option>
+                            <option value="32inch">32寸 (66×81.3)</option>
+                            <option value="36inch">36寸 (61×91.4)</option>
+                        </select>
+
+                        <div class="controls-grid">
+                            <div class="control-item"><label>宽 (cm)</label><input type="number" id="widthInput" value="29.7" step="0.01"></div>
+                            <div class="control-item"><label>高 (cm)</label><input type="number" id="heightInput" value="21" step="0.01"></div>
+                            <div class="control-item"><label>DPI</label><input type="number" id="dpiInput" value="300"></div>
+                            <div style="display:flex; gap:8px; align-self:end; height:42px;">
+                                <button class="crousimg-button" id="rotateButton" style="background-color: var(--crous-text); padding: 0 10px;" title="旋转当前图片">↻ 旋转</button>
+                                <button class="crousimg-button" id="swapButton" style="background-color: var(--crous-text); padding: 0 10px;" title="交换画布宽高">⟷ 交换</button>
+                            </div>
+                        </div>
+
+                        <div class="margin-controls-group">
+                            <span class="margin-title" style="font-size: 13px; font-weight: 600;">边距 (mm)</span>
+                            <div class="margin-grid" style="margin-top: 5px;">
+                                <div class="margin-item"><span>上</span><input type="number" id="marginTopInput" value="0"></div>
+                                <div class="margin-item"><span>下</span><input type="number" id="marginBottomInput" value="0"></div>
+                                <div class="margin-item"><span>左</span><input type="number" id="marginLeftInput" value="0"></div>
+                                <div class="margin-item"><span>右</span><input type="number" id="marginRightInput" value="0"></div>
+                            </div>
+                        </div>
+
+                        <button class="crousimg-button" id="exportButton">🚀 批量导出 PDF</button>
+                        <div class="progress-bar-container" id="progressContainer"><div class="progress-bar" id="progressBar"></div></div>
+                    </div>
+                </div>
+
+                <div class="preview-section">
+                    <div class="preview-container">
+                        <div class="preview-header">
+                            <button class="nav-btn" id="prevBtn" disabled>◀ 上一张</button>
+                            <h3 style="margin:0; color:var(--crous-text-muted); font-size:14px;">效果预览</h3>
+                            <button class="nav-btn" id="nextBtn" disabled>下一张 ▶</button>
+                        </div>
+                        <div class="preview-wrapper">
+                            <img id="previewImage" alt="图片排版预览" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iMzAwIj48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2ZmZmZmZiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjOTQ5NDk0IiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyMCI+56m655m955S75biDIMK3IOmjjOiopzwvdGV4dD48L3N2Zz4=">
+                        </div>
+                        <div class="preview-info">
+                             <div class="preview-tag" id="previewSizeTag">尺寸: 29.7 x 21 cm</div>
+                             <div class="preview-tag" id="previewPxTag">像素: 3508 x 2480 px</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-hb16" style="display: none; padding: 20px; max-width: 1000px; margin: 0 auto;">
+            <div class="tool-card hb-container">
+                <div style="text-align: center; margin-bottom: 10px;">
+                    <h2 style="font-size: 1.5rem; margin-top:0;">🎨 有声书智能画本</h2>
+                    <p style="color: var(--crous-text-muted); font-size: 14px;">每行以「角色名：台词」开头，粘贴剧本后选择智能着色。手动着色时，先填角色名，再选中下方的台词。</p>
+                    <a href="https://chat.qwen.ai" target="_blank" rel="noopener noreferrer" class="ai-link">
+                        🤖 打开通义千问 (Qwen AI) 辅助创作
+                    </a>
+                </div>
+                <textarea class="hb-textarea" id="input" placeholder="在此粘贴剧本内容..."></textarea>
+                <div class="hb-controls">
+                    <button class="hb-button" onclick="autoHighlight()" style="width:auto">✨ 智能着色</button>
+                    <input type="text" id="roleInput" placeholder="角色名" style="width: 150px">
+                    <button class="hb-button" onclick="manualHighlight()" style="background-color: var(--crous-text); width:auto">手动着色</button>
+                    <button class="hb-button" onclick="copyResult()" style="background-color: #333; width:auto; margin-left:auto">📋 复制</button>
+                </div>
+                <div id="output"></div>
+                <div class="role-legend" id="legend"><div id="roleList"></div></div>
+            </div>
+        </div>
+    </main>
+
+    <div id="viewer-main" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
+        <div class="h-14 px-6 flex items-center justify-between border-b bg-white z-20">
+            <div class="flex items-center space-x-2">
+                <button id="closeViewerButton" aria-label="返回本机书库" onclick="closeViewer()" class="p-2 hover:bg-gray-100 rounded-xl transition text-gray-400"><i class="fas fa-arrow-left"></i></button>
+                <button onclick="togglePanel('toc-panel')" class="p-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold transition">目录</button>
+                <button onclick="togglePanel('notes-panel')" class="p-2 bg-yellow-50 text-yellow-600 rounded-xl text-xs font-bold transition">笔记</button>
+                <button aria-label="阅读设置" onclick="togglePanel('settings-panel')" class="p-2 bg-gray-50 text-gray-600 rounded-xl text-xs font-bold transition"><i class="fas fa-cog"></i></button>
+                <button id="nightToggle" aria-label="切换夜间主题" onclick="toggleNightMode()" class="p-2 bg-gray-50 text-gray-600 rounded-xl text-xs font-bold transition"><i class="fas fa-moon"></i></button>
+            </div>
+            <div id="readerTitle" class="text-xs font-bold text-gray-400 truncate max-w-sm italic ml-4">书名</div>
+            <div class="flex items-center space-x-3 ml-auto">
+                <button aria-label="上一页" onclick="doPrev()" class="p-2 text-gray-300 hover:text-blue-600"><i class="fas fa-chevron-left"></i></button>
+                <button aria-label="下一页" onclick="doNext()" class="p-2 text-gray-300 hover:text-blue-600"><i class="fas fa-chevron-right"></i></button>
+            </div>
+        </div>
+        
+        <div id="progTag" aria-live="polite" class="absolute bottom-3 left-1/2 transform -translate-x-1/2 text-[10px] text-gray-400 font-medium tracking-widest z-30 pointer-events-none drop-shadow-sm">0%</div>
+
+        <div class="flip-zone flip-left" onclick="handleFlipZoneClick('prev')"><i class="fas fa-chevron-left"></i></div>
+        <div class="flip-zone flip-right" onclick="handleFlipZoneClick('next')"><i class="fas fa-chevron-right"></i></div>
+
+        <div id="toc-panel" class="slide-panel"></div>
+        <div id="notes-panel" class="slide-panel flex flex-col">
+            <div class="p-6 border-b flex justify-between items-center"><h4 class="text-xs font-bold uppercase tracking-widest">藏书笔记</h4><button onclick="exportNotesToMd()" class="text-[9px] text-blue-500 font-bold hover:underline">导出 MD</button></div>
+            <div id="notesList" class="flex-1 overflow-y-auto pb-20"></div>
+        </div>
+
+        <div id="settings-panel" class="slide-panel p-6 space-y-8">
+            <div>
+                <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">布局显示</h4>
+                <div class="flex bg-gray-100 p-1 rounded-xl"><button id="mode-single" onclick="updateMode('single')" class="flex-1 py-2 text-xs rounded-lg transition">单页</button><button id="mode-double" onclick="updateMode('double')" class="flex-1 py-2 text-xs rounded-lg transition">双页</button></div>
+            </div>
+            <div>
+                <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">交互开关</h4>
+                <div class="space-y-3">
+                    <label class="flex items-center justify-between text-xs text-gray-600">点击侧边翻页 <input type="checkbox" id="check-click" onchange="updateSettings()"></label>
+                    <label class="flex items-center justify-between text-xs text-gray-600">鼠标滚轮翻页 <input type="checkbox" id="check-wheel" onchange="updateSettings()"></label>
+                    <label class="flex items-center justify-between text-xs text-gray-600">键盘方向翻页 <input type="checkbox" id="check-keys" onchange="updateSettings()"></label>
+                </div>
+            </div>
+            <div>
+                <div class="flex justify-between items-center mb-4"><h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">PDF 缩放</h4><button onclick="resetPdfScale()" class="text-[9px] text-blue-500 font-bold">重置</button></div>
+                <input type="range" id="pdfSlider" min="0.5" max="3" step="0.1" value="1" oninput="updatePdfScaleSlider()" class="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+            </div>
+            <div>
+                <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">排版系统</h4>
+                <div class="flex items-center justify-between mb-2"><button aria-label="缩小字号" onclick="changeFontSize(-2)" class="w-8 h-8 bg-gray-100 rounded-lg"><i class="fas fa-minus text-[10px]"></i></button><span id="fontLabel" class="text-xs font-bold">18px</span><button aria-label="放大字号" onclick="changeFontSize(2)" class="w-8 h-8 bg-gray-100 rounded-lg"><i class="fas fa-plus text-[10px]"></i></button></div>
+                <div class="flex justify-between mb-2"><span class="text-[10px] text-gray-400">字间距</span><span id="spacingLabel" class="text-[10px] font-bold">0px</span></div>
+                <input type="range" id="spacingSlider" min="0" max="10" step="1" value="0" oninput="updateLetterSpacing(this.value)" class="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                
+                <div class="flex justify-between mb-2 mt-4"><span class="text-[10px] text-gray-400">行间距</span><span id="lineHeightLabel" class="text-[10px] font-bold">1.8</span></div>
+                <input type="range" id="lineHeightSlider" min="1.0" max="3.0" step="0.1" value="1.8" oninput="updateLineHeight(this.value)" class="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+            </div>
+            <div>
+                <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4">背景色 (强制覆盖)</h4>
+                <div class="flex justify-between px-2">
+                    <button onclick="setTheme('default')" aria-label="纸白" id="t-default" class="theme-btn" style="background: #ffffff;"></button>
+                    <button onclick="setTheme('almond')" aria-label="淡黄" id="t-almond" class="theme-btn" style="background: rgb(250, 249, 222);"></button>
+                    <button onclick="setTheme('green')" aria-label="豆绿" id="t-green" class="theme-btn" style="background: rgb(204, 232, 207);"></button>
+                    <button onclick="setTheme('gray')" aria-label="浅灰" id="t-gray" class="theme-btn" style="background: rgb(234, 234, 239);"></button>
+                </div>
+            </div>
+            <div class="pt-4 border-t">
+                <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">书籍标签</h4>
+                <div id="bookTags" class="flex flex-wrap gap-1 mb-4"></div>
+                <div class="flex gap-2 mb-4"><input type="text" id="newTagInput" placeholder="新标签..." class="flex-1 bg-gray-50 border rounded-lg px-3 py-2 text-xs"><button onclick="addBookTag()" class="bg-blue-600 text-white px-3 rounded-lg text-xs font-bold uppercase">ADD</button></div>
+                <div id="suggestedTags" class="flex flex-wrap gap-1"></div>
+            </div>
+        </div>
+
+        <div id="render-area" onclick="handleAreaClick(event)">
+            <div id="epub-viewer"></div>
+            <div id="txt-viewer"></div>
+            <div id="md-viewer"></div>
+            <div id="pdf-viewer" class="hidden overflow-auto h-full w-full flex flex-col items-center bg-gray-50 relative"></div>
+        </div>
+    </div>
+
+    <div id="scanOverlay" class="fixed inset-0 hidden flex items-center justify-center text-center z-[5000]">
+        <div class="w-64 bg-white p-8 rounded-3xl shadow-2xl"><div class="h-1 w-full bg-gray-100 rounded-full overflow-hidden mb-4"><div id="scanBar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div></div><p id="scanText" class="text-[10px] font-bold text-gray-400 tracking-widest uppercase italic font-mono">Syncing Library...</p></div>
+    </div>
+
+    <div id="donateModal" class="fixed inset-0 bg-black/60 z-[6000] hidden flex items-center justify-center backdrop-blur-sm transition-opacity" onclick="this.classList.add('hidden')">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl max-w-sm w-full mx-4 text-center relative transform transition-all" onclick="event.stopPropagation()">
+            <button onclick="document.getElementById('donateModal').classList.add('hidden')" class="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-400 hover:text-gray-600 hover:bg-gray-200 transition">
+                <i class="fas fa-times"></i>
+            </button>
+            
+            <div class="w-14 h-14 bg-pink-50 text-pink-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl shadow-inner">
+                <i class="fas fa-heart"></i>
+            </div>
+            <h3 class="text-xl font-bold mb-2 text-gray-800">感谢你的支持！</h3>
+            <p class="text-xs text-gray-500 mb-6 leading-relaxed">开发不易，如果 Crous 帮助到了你，<br>欢迎请作者喝杯咖啡 ☕️，你的支持是我最大的动力！</p>
+            
+            <div class="flex justify-center gap-6 mb-2">
+                <div class="text-center group">
+                    <div class="p-2 border-2 border-green-100 rounded-2xl group-hover:border-green-400 transition">
+                        <img loading="lazy" referrerpolicy="no-referrer" src="https://cloudflare-imgbed-a5u.pages.dev/file/1782290103834_wechat-qr.png" alt="WeChat Pay" class="w-24 h-24 object-cover rounded-xl bg-gray-50" onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2YwZjRmOCIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjOWNhM2FmIiBmb250LXNpemU9IjEyIj7lvq7kv6E8L3RleHQ+PC9zdmc+'">
+                    </div>
+                    <p class="text-[10px] font-bold text-green-600 mt-3"><i class="fab fa-weixin mr-1"></i>微信支付</p>
+                </div>
+                
+                <div class="text-center group">
+                    <div class="p-2 border-2 border-blue-100 rounded-2xl group-hover:border-blue-400 transition">
+                        <img loading="lazy" referrerpolicy="no-referrer" src="https://cloudflare-imgbed-a5u.pages.dev/file/1782290097561_alipay-qr.png" alt="AliPay" class="w-24 h-24 object-cover rounded-xl bg-gray-50" onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2YwZjRmOCIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjOWNhM2FmIiBmb250LXNpemU9IjEyIj7mlK/ku5jlrp08L3RleHQ+PC9zdmc+'">
+                    </div>
+                    <p class="text-[10px] font-bold text-blue-600 mt-3"><i class="fab fa-alipay mr-1"></i>支付宝</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const byId = id => document.getElementById(id);
+        function element(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text != null) node.textContent = text;
+            return node;
+        }
+        function action(label, className, onClick) {
+            const button = element('button', className, label);
+            button.type = 'button';
+            button.onclick = onClick;
+            return button;
+        }
+        function toggleSidebar(open = byId('sidebar').classList.contains('-translate-x-full')) {
+            byId('sidebar').classList.toggle('-translate-x-full', !open);
+            byId('mobileOverlay').classList.toggle('hidden', !open);
+            byId('menu-button').setAttribute('aria-expanded', String(open));
+            byId('sidebar').inert = !open && window.innerWidth < 768;
+        }
+        const views = {
+            library:{hash:'', title:'本地书库'},
+            crousimg:{hash:'#image', title:'像素工坊'},
+            hb16:{hash:'#script', title:'智能画本'}
+        };
+        function switchMainView(view, setHash = true) {
+            const { hash, title } = views[view];
+            if (setHash && location.hash !== hash) history.pushState(null, '', location.pathname + location.search + hash);
+            for (const name of Object.keys(views)) {
+                byId('view-' + name).style.display = name === view ? 'block' : 'none';
+                const button = byId('nav-' + name);
+                if (name === view) button.setAttribute('aria-current', 'page');
+                else button.removeAttribute('aria-current');
+                button.classList.toggle('bg-white', name === view);
+                button.classList.toggle('shadow-sm', name === view);
+                button.classList.toggle('text-gray-500', name !== view);
+                button.classList.remove('text-blue-600');
+            }
+            document.title = title + ' · 绘可小屋';
+            byId('currentCategory').textContent = title;
+            document.querySelector('main').scrollTop = 0;
+            if (view === 'library') renderGrid();
+            if (view === 'crousimg') redrawPreview();
+            toggleSidebar(false);
+        }
+        function routeTool() {
+            if (currentBook) closeViewer();
+            switchMainView(location.hash === '#image' ? 'crousimg' : location.hash === '#script' ? 'hb16' : 'library', false);
+        }
+        window.addEventListener('hashchange', routeTool);
+        window.matchMedia('(min-width:768px)').addEventListener('change', () => toggleSidebar(false));
+
+        let db, currentRendition, currentPDF, currentBook, rootHandle, currentBookBuffer;
+        let wheelBusy = false, globalTags = new Set();
+        let tempEpubSelection = null;
+
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const SWIPE_THRESHOLD = 50; 
+
+        function handleTouchStart(e) {
+            if (e.touches.length > 1) return; 
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }
+
+        function handleTouchEnd(e) {
+            if (e.changedTouches.length > 1) return;
+            if (document.getElementById('viewer-main').style.display !== 'flex') return;
+
+            const touchEndX = e.changedTouches[0].screenX;
+            const touchEndY = e.changedTouches[0].screenY;
+            const diffX = touchEndX - touchStartX;
+            const diffY = touchEndY - touchStartY;
+
+            if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > SWIPE_THRESHOLD) {
+                if (document.querySelector('.slide-panel.active')) return; 
+                if (diffX > 0) doPrev(); else doNext();
+            }
+        }
+
+        let currentEpub, pdfGeneration = 0;
+        async function loadPdf(data) {
+            const pdfjs = await import('/vendor/pdf.min.mjs');
+            pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs';
+            return pdfjs.getDocument({
+                data, isEvalSupported:false, cMapUrl:'/vendor/cmaps/', cMapPacked:true,
+                standardFontDataUrl:'/vendor/standard_fonts/'
+            }).promise;
+        }
+
+        let savedPrefs = {};
+        try { savedPrefs = JSON.parse(localStorage.getItem('SomniaPrefs_v34')) || {}; } catch {}
+        const prefs = {
+            mode: window.innerWidth < 768 ? 'single' : 'double', fontSize:18, letterSpacing:0,
+            lineHeight:1.8, isNight:false, pdfScale:'auto', theme:'default', ...savedPrefs,
+            controls:{click:true, wheel:true, keys:true, ...savedPrefs.controls}
+        };
+        function startLibrary() {
+            routeTool();
+            try { byId('libName').innerText = localStorage.getItem('libName') || '绘可小屋'; } catch {}
+            document.body.classList.toggle('night-mode', Boolean(prefs.isNight));
+            syncSettingsDOM();
+            const renderArea = byId('render-area');
+            renderArea.addEventListener('touchstart', handleTouchStart, {passive:true});
+            renderArea.addEventListener('touchend', handleTouchEnd, {passive:true});
+            try {
+                const dbReq = indexedDB.open("SomniaLibrary_v34", 1);
+                dbReq.onupgradeneeded = e => {
+                    const d = e.target.result;
+                    d.createObjectStore("books", { keyPath:"path" });
+                    d.createObjectStore("config", { keyPath:"id" });
+                };
+                dbReq.onsuccess = e => {
+                    db = e.target.result;
+                    db.onversionchange = () => db.close();
+                    checkHandle();
+                    renderGrid();
+                };
+                dbReq.onerror = storageError;
+                dbReq.onblocked = storageError;
+            } catch { storageError(); }
+        }
+        function storageError() {
+            byId('libraryGrid').replaceChildren(element('p','library-empty','无法打开本机书库。请允许网站使用本机存储，关闭其他书库标签页后刷新。'));
+        }
+        window.addEventListener('DOMContentLoaded', startLibrary, {once:true});
+
+        function pickBooks() {
+            if (!db) return storageError();
+            byId('fallbackFileInput').click();
+        }
+        function triggerScan() {
+            if (!db) return storageError();
+            if ('showDirectoryPicker' in window) startScan();
+            else if ('webkitdirectory' in byId('fallbackDirInput')) byId('fallbackDirInput').click();
+            else pickBooks();
+        }
+
+        function localBook(path) {
+            return new Promise((resolve,reject) => {
+                const req = db.transaction('books').objectStore('books').get(path);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        function writeBook(book) {
+            return new Promise((resolve,reject) => {
+                const tx = db.transaction('books','readwrite');
+                tx.oncomplete = resolve;
+                tx.onabort = () => reject(tx.error);
+                tx.objectStore('books').put(book);
+            });
+        }
+        const supportedPath = path => /\.(epub|pdf|txt|md)$/i.test(path);
+        async function handleFallbackImport(event) {
+            const items = Array.from(event.target.files).map(file => ({file, path:file.webkitRelativePath || file.name}));
+            event.target.value = '';
+            await importBooks(items.filter(item => supportedPath(item.path)));
+        }
+        async function startScan() {
+            try {
+                rootHandle = await window.showDirectoryPicker();
+                db.transaction('config','readwrite').objectStore('config').put({id:'root', handle:rootHandle});
+                const items = [];
+                async function walk(dir, prefix) {
+                    for await (const entry of dir.values()) {
+                        const path = prefix + entry.name;
+                        if (entry.kind === 'directory') await walk(entry, path + '/');
+                        else if (supportedPath(path)) items.push({handle:entry,path});
+                    }
+                }
+                await walk(rootHandle, '');
+                await importBooks(items);
+            } catch (error) {
+                if (error.name !== 'AbortError') alert('目录读取失败，请授权目录访问或改用「添加书籍」。');
+            }
+        }
+        async function importBooks(items) {
+            if (!items.length) return alert('请选择 EPUB、PDF、TXT 或 Markdown 文件。');
+            byId('scanOverlay').classList.remove('hidden');
+            let failed = 0;
+            try {
+                for (const [index,item] of items.entries()) {
+                    byId('scanText').textContent = '正在导入 ' + (index+1) + ' / ' + items.length;
+                    byId('scanBar').style.width = (index+1)/items.length*100 + '%';
+                    try {
+                        const {path,handle} = item;
+                        const file = item.file || await handle.getFile();
+                        const previous = await localBook(path);
+                        const {blob:oldBlob, handle:oldHandle, ...metadata} = previous || {};
+                        let cover = metadata.cover || '';
+                        if (!cover && /\.(pdf|epub)$/i.test(path)) cover = await extractCover(await file.arrayBuffer(), path);
+                        await writeBook({
+                            progress:0, lastPage:1, tags:[], notes:[], ...metadata,
+                            path, title:file.name, type:path.split('.').pop().toUpperCase(), cover,
+                            folder:path.includes('/') ? path.split('/')[0] : (handle ? '根目录' : '导入书籍'),
+                            ...(handle ? {handle} : {blob:file})
+                        });
+                    } catch { failed++; }
+                }
+            } finally {
+                byId('scanOverlay').classList.add('hidden');
+                byId('searchInput').value = '';
+                switchMainView('library');
+                if (failed) alert(failed + ' 本未能导入，请检查文件权限和浏览器剩余空间。');
+            }
+        }
+
+        async function openReader(book) {
+            currentBook = book;
+            document.querySelector('main').inert = true;
+            byId('sidebar').inert = true;
+            byId('toc-panel').replaceChildren(element('p','p-6 text-sm','此书暂无目录'));
+            byId('progTag').textContent = '正在打开…';
+            byId('epub-viewer').style.display = 'none';
+            document.getElementById('viewer-main').style.display = 'flex'; 
+            byId('closeViewerButton').focus();
+            document.getElementById('readerTitle').innerText = book.title; 
+            renderBookTags(); 
+            renderNotesPanel(); 
+
+            const ext = book.path.split('.').pop().toLowerCase();
+            const flipZones = document.querySelectorAll('.flip-zone');
+            if (ext === 'txt' || ext === 'md') {
+                flipZones.forEach(z => z.style.display = 'none');
+            } else {
+                flipZones.forEach(z => z.style.display = 'flex');
+            }
+
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('mobileOverlay').classList.add('hidden');
+            }
+
+            try {
+                if (book.handle) {
+                    if(await book.handle.queryPermission() !== 'granted') await book.handle.requestPermission(); 
+                    const data = await (await book.handle.getFile()).arrayBuffer();
+                    if (currentBook !== book) return;
+                    currentBookBuffer = data; 
+                } else if (book.blob) {
+                    const data = await book.blob.arrayBuffer();
+                    if (currentBook !== book) return;
+                    currentBookBuffer = data;
+                } else {
+                    alert("无法读取书籍文件，请尝试重新导入。");
+                    closeViewer();
+                    return;
+                }
+            } catch(e) {
+                if (currentBook !== book) return;
+                alert("读取失败，可能浏览器缓存已被清理。请重新导入该书籍。");
+                closeViewer();
+                return;
+            }
+
+            if (currentBook !== book) return;
+            try {
+                if (ext === 'pdf') {
+                    const pdf = await loadPdf(currentBookBuffer);
+                    if (currentBook !== book) return pdf.destroy();
+                    currentPDF = pdf;
+                    renderPdfContents();
+                    await renderPDF(book.lastPage || 1);
+                } else if (ext === 'txt' || ext === 'md') initText(currentBookBuffer, ext);
+                else await initEpub(currentBookBuffer, book.cfi);
+            } catch {
+                if (currentBook !== book) return;
+                closeViewer();
+                alert('无法解析此书，请检查文件格式、密码保护或内容是否完整。');
+            }
+        }
+
+        function initHighlighting() {
+            if(!currentRendition) return;
+            currentRendition.on("selected", (cfiRange, contents) => {
+                const range = contents.range(cfiRange);
+                const rect = range.getBoundingClientRect();
+                const iframe = contents.document.defaultView.frameElement;
+                const iframeRect = iframe.getBoundingClientRect();
+                const absoluteLeft = rect.left + iframeRect.left;
+                const absoluteTop = rect.top + iframeRect.top;
+
+                const btn = document.getElementById('hl-floating-btn');
+                btn.style.left = (absoluteLeft + rect.width / 2) + 'px';
+                btn.style.top = (absoluteTop - 45) + 'px';
+                btn.classList.remove('hidden');
+                
+                tempEpubSelection = { cfi: cfiRange, text: range.toString(), contents };
+            });
+        }
+
+        function hideHighlightTriggers() {
+            document.getElementById('hl-floating-btn').classList.add('hidden');
+            tempEpubSelection?.contents?.window?.getSelection()?.removeAllRanges();
+            tempEpubSelection = null;
+        }
+
+        window.executeHighlight = () => {
+            if(!tempEpubSelection) return;
+            const { cfi, text } = tempEpubSelection;
+            saveNote(cfi, text, 'epub');
+            currentRendition.annotations.add("highlight", cfi, {}, (e)=>{});
+            hideHighlightTriggers();
+        };
+
+        function saveNote(loc, text, type) {
+            if(!currentBook.notes) currentBook.notes = [];
+            currentBook.notes.push({ loc, text, type, comment: "", time: Date.now() });
+            db.transaction("books", "readwrite").objectStore("books").put(currentBook);
+            renderNotesPanel();
+        }
+
+        function renderNotesPanel() {
+            const list = byId('notesList');
+            list.replaceChildren();
+            (currentBook.notes || []).forEach((note, index) => {
+                const location = note.loc || note.cfi;
+                const type = note.type === 'pdf' ? 'pdf' : 'epub';
+                const card = element('div','note-card');
+                const time = element('p','text-xs text-gray-400 mb-2',new Date(note.time).toLocaleString());
+                const jump = action(note.text, 'text-xs text-left w-full border-l-2 border-blue-400 pl-3 mb-3', () => jumpToNote(location,type));
+                const comment = element('textarea','w-full bg-white border p-2 rounded-lg');
+                comment.placeholder = '记录心得…';
+                comment.value = note.comment || '';
+                comment.onchange = () => editNote(index, comment.value);
+                card.append(time, jump, comment, action('删除','text-xs text-red-500 p-2', () => deleteNote(index)));
+                list.appendChild(card);
+            });
+        }
+
+        window.jumpToNote = (loc, type) => {
+            if(type === 'pdf' && currentPDF) renderPDF(parseInt(String(loc).replace('PDF-Page-', ''))); 
+            else if (currentRendition) currentRendition.display(loc);
+            togglePanel(null);
+        };
+        window.editNote = (idx, val) => { currentBook.notes[idx].comment = val; db.transaction("books", "readwrite").objectStore("books").put(currentBook); };
+        window.deleteNote = (idx) => {
+            if(!confirm("确定删除这条记录吗？")) return;
+            const note = currentBook.notes[idx];
+            if((note.type === 'epub' || !note.type) && currentRendition) currentRendition.annotations.remove(note.loc || note.cfi, "highlight");
+            currentBook.notes.splice(idx, 1);
+            db.transaction("books", "readwrite").objectStore("books").put(currentBook); renderNotesPanel();
+        };
+
+        function exportNotesToMd() {
+            if(!currentBook.notes?.length) return alert("暂无笔记");
+            let md = `# 《${currentBook.title}》笔记\n\n`;
+            currentBook.notes.forEach(n => { md += `> ${n.text}\n\n**心得**：${n.comment || "无"}\n\n---\n\n`; });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], {type: "text/markdown"})); a.download = `${currentBook.title}_SomniaNotes.md`; a.click();
+        }
+
+        function applyThemeStyles() {
+            const themes = { default:{bg:'#ffffff', text:'#1d1d1f'}, almond:{bg:'rgb(250, 249, 222)', text:'#3e392d'}, green:{bg:'rgb(204, 232, 207)', text:'#2e3a2e'}, gray:{bg:'rgb(234, 234, 239)', text:'#2d2d3a'} };
+            const active = themes[prefs.theme] || themes['default'];
+            const bg = prefs.isNight ? '#1a1a1a' : active.bg; const text = prefs.isNight ? '#d1d1d6' : active.text;
+            const lh = prefs.lineHeight || 1.8; 
+            
+            document.getElementById('render-area').style.backgroundColor = bg;
+            ['txt-viewer', 'md-viewer'].forEach(id => { 
+                const tv = document.getElementById(id); 
+                if(tv) { 
+                    tv.style.backgroundColor = bg; 
+                    tv.style.color = text; 
+                    tv.style.fontSize = prefs.fontSize + 'px'; 
+                    tv.style.letterSpacing = prefs.letterSpacing + 'px'; 
+                    tv.style.lineHeight = lh; 
+                } 
+            });
+            document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active')); const b = document.getElementById('t-'+prefs.theme); if(b) b.classList.add('active');
+            
+            // EPUB 主题注入：增加行间距和底部内边距防遮挡
+            // EPUB 页边距设置
+            if(currentRendition) { 
+                const themeName = 'custom-' + Date.now(); 
+                const isMobile = window.innerWidth < 768;
+                currentRendition.themes.register(themeName, { 
+                    "body": { 
+                        "background": bg + " !important", 
+                        "color": text + " !important", 
+                        "font-size": prefs.fontSize + "px !important", 
+                        "letter-spacing": prefs.letterSpacing + "px !important",
+                        "line-height": lh + " !important", 
+                        "padding": isMobile ? "20px 10% !important" : "40px 10% !important" 
+                    } 
+                }); 
+                currentRendition.themes.select(themeName); 
+            }
+        }
+
+        function setTheme(t) { prefs.theme = t; savePrefs(); applyThemeStyles(); }
+        function toggleNightMode() { prefs.isNight = !prefs.isNight; document.body.classList.toggle('night-mode', prefs.isNight); savePrefs(); applyThemeStyles(); updateNightIcon(); }
+        function updateNightIcon() { document.querySelector('#nightToggle i').className = prefs.isNight ? 'fas fa-sun' : 'fas fa-moon'; }
+        function changeFontSize(d) { prefs.fontSize = Math.min(60, Math.max(12, prefs.fontSize+d)); document.getElementById('fontLabel').innerText = prefs.fontSize+'px'; applyThemeStyles(); savePrefs(); }
+        function updateLetterSpacing(val) { prefs.letterSpacing = val; document.getElementById('spacingLabel').innerText = val+'px'; applyThemeStyles(); savePrefs(); }
+        
+        window.updateLineHeight = (val) => { 
+            prefs.lineHeight = parseFloat(val); 
+            document.getElementById('lineHeightLabel').innerText = val; 
+            applyThemeStyles(); 
+            savePrefs(); 
+        };
+
+        async function openEpub(book,data) {
+            let timeout;
+            try {
+                await Promise.race([
+                    book.open(data, 'binary').then(() => Promise.all([book.opened, book.ready])),
+                    new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('EPUB 打开超时')), 30000); })
+                ]);
+            } finally { clearTimeout(timeout); }
+        }
+        async function initEpub(data, cfi) {
+            const book = currentEpub = ePub();
+            await openEpub(book, data);
+            if (currentEpub !== book) return;
+            const viewer = byId('epub-viewer');
+            viewer.replaceChildren();
+            viewer.style.display = 'block';
+            const panel = byId('toc-panel');
+            const toc = book.navigation?.toc || [];
+            if (toc.length) panel.replaceChildren(element('h3','p-6 font-bold border-b','目录'));
+            function renderToc(items) {
+                for (const t of items) {
+                    panel.appendChild(action(t.label.trim(), 'block w-full text-left p-3 text-sm border-b', () => {
+                        currentRendition.display(t.href);
+                        togglePanel(null);
+                    }));
+                    if (t.subitems) renderToc(t.subitems);
+                }
+            }
+            renderToc(toc);
+            currentRendition = book.renderTo('epub-viewer', {
+                width:'100%', height:'100%', flow:'paginated', manager:'default',
+                spread:prefs.mode === 'double' ? 'always' : 'none',
+                allowScriptedContent:false, allowPopups:false
+            });
+            currentRendition.on('rendered', (sec, view) => { 
+                view.document.addEventListener('keydown', handleGlobalKey); 
+                view.document.addEventListener('click', (e) => { const sel = view.document.getSelection(); if(sel && sel.toString().trim().length > 0) return; handleAreaClick(); hideHighlightTriggers(); }); 
+                view.document.addEventListener('contextmenu', e => { const sel = view.document.getSelection(); if(sel && sel.toString().trim().length > 0 && tempEpubSelection) { e.preventDefault(); executeHighlight(); } });
+                
+                view.document.addEventListener('touchstart', handleTouchStart, { passive: true });
+                view.document.addEventListener('touchend', handleTouchEnd, { passive: true });
+
+                // --- 核心修复：为 EPUB 内部注入滚轮事件监听 ---
+                view.document.addEventListener('wheel', e => {
+                    if (wheelBusy || !prefs.controls.wheel) return;
+                    if(Math.abs(e.deltaY) < 40) return;
+                    wheelBusy = true;
+                    if(e.deltaY > 0) doNext(); else doPrev();
+                    setTimeout(()=>wheelBusy=false, 500);
+                }, { passive: true });
+            });
+            const rendition = currentRendition;
+            function recordLocation(loc) {
+                if (currentRendition !== rendition || !loc?.start?.cfi) return;
+                const fraction = book.locations.percentageFromCfi(loc.start.cfi);
+                const progress = loc.atEnd ? 100 : loc.atStart ? 0 :
+                    typeof fraction === 'number' && fraction >= 0 ? fraction * 100 : Number(currentBook.progress) || 0;
+                byId('progTag').textContent = progress.toFixed(1) + '%';
+                updateProgress(progress, {cfi:loc.start.cfi});
+            }
+            rendition.on('relocated', recordLocation);
+            for (const n of currentBook.notes || []) {
+                if (n.type === 'pdf') continue;
+                try { rendition.annotations.add('highlight', n.loc || n.cfi, {}); } catch {}
+            }
+            initHighlighting();
+            try { await rendition.display(cfi || undefined); } catch { await rendition.display(); }
+            if (currentRendition !== rendition) return;
+            applyThemeStyles();
+            book.locations.generate(1000).then(() => {
+                if (currentRendition === rendition) recordLocation(rendition.currentLocation());
+            }).catch(() => {});
+        }
+
+        function renderPdfContents() {
+            const count = currentPDF.numPages;
+            const panel = byId('toc-panel');
+            const number = element('input','border rounded p-2 w-full my-4 text-gray-800');
+            number.type = 'number';
+            number.min = 1;
+            number.max = count;
+            number.value = currentBook.lastPage || 1;
+            number.setAttribute('aria-label','前往页码');
+            const form = element('form','p-6');
+            const jump = element('button','import-books px-4','跳转');
+            form.append(element('h3','font-bold','共 ' + count + ' 页'), number, jump,
+                action('添加本页书签','ml-4 text-sm', () => saveBookmark(currentBook.lastPage)));
+            form.onsubmit = e => {
+                e.preventDefault();
+                renderPDF(number.valueAsNumber);
+                togglePanel(null);
+            };
+            panel.replaceChildren(form);
+        }
+        function saveBookmark(num) {
+            saveNote('PDF-Page-' + num, 'PDF 书签 · 第 ' + num + ' 页', 'pdf');
+            togglePanel('notes-panel');
+        }
+        async function renderPDF(pageNumber) {
+            const pdf = currentPDF;
+            if (!pdf) return;
+            const renderId = ++pdfGeneration;
+            const num = Math.min(pdf.numPages, Math.max(1, Math.floor(pageNumber) || 1));
+            currentBook.lastPage = num;
+            const v = byId('pdf-viewer');
+            v.classList.remove('hidden');
+            const spread = prefs.mode === 'double' && num > 1 && num < pdf.numPages;
+            const container = element('div','pdf-spread');
+            v.replaceChildren(container);
+            v.scrollTo(0,0);
+            const number = byId('toc-panel').querySelector('input');
+            if (number) number.value = num;
+            try {
+                const pages = await Promise.all((spread ? [num,num+1] : [num]).map(n => pdf.getPage(n)));
+                if (renderId !== pdfGeneration) return;
+                const raw = pages.map(pg => pg.getViewport({scale:1}));
+                const autoScale = Math.min(
+                    (v.clientWidth - (spread ? 44 : 28)) / raw.reduce((w,p) => w + p.width,0),
+                    (v.clientHeight - 72) / Math.max(...raw.map(p => p.height)), 1.6
+                );
+                const scale = Math.max(.05, prefs.pdfScale === 'auto' ? autoScale : Number(prefs.pdfScale));
+                for (const [index,page] of pages.entries()) {
+                    const canvas = element('canvas');
+                    const viewport = page.getViewport({scale});
+                    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(12e6 / (viewport.width * viewport.height)));
+                    canvas.height = Math.ceil(viewport.height * ratio);
+                    canvas.width = Math.ceil(viewport.width * ratio);
+                    canvas.style.width = viewport.width + 'px';
+                    canvas.style.height = viewport.height + 'px';
+                    canvas.setAttribute('aria-label','第 ' + (num + index) + ' 页');
+                    canvas.oncontextmenu = e => {
+                        e.preventDefault();
+                        if (confirm('将第 ' + (num + index) + ' 页加入笔记书签？')) saveBookmark(num + index);
+                    };
+                    container.appendChild(canvas);
+                    await page.render({canvasContext:canvas.getContext('2d'),viewport,transform:[ratio,0,0,ratio,0,0]}).promise;
+                    if (renderId !== pdfGeneration) return;
+                }
+                const last = num + pages.length - 1;
+                byId('progTag').textContent = (spread ? num + '–' + last : num) + ' / ' + pdf.numPages;
+                updateProgress(last / pdf.numPages * 100, {lastPage:num});
+            } catch {
+                if (renderId === pdfGeneration) byId('progTag').textContent = '此页加载失败，请重试或翻页';
+            }
+        }
+        function initText(buf, ext) {
+            const viewer = byId(ext + '-viewer');
+            viewer.style.display = 'block';
+            let text = new TextDecoder('utf-8').decode(buf);
+            if (text.includes('\uFFFD')) text = new TextDecoder('gbk').decode(buf);
+            if (ext === 'md') {
+                const fragment = DOMPurify.sanitize(marked.parse(text), {
+                    RETURN_DOM_FRAGMENT:true, USE_PROFILES:{html:true}, SANITIZE_NAMED_PROPS:true,
+                    FORBID_TAGS:['style','form','input','button','select','textarea','audio','video','source','picture'],
+                    FORBID_ATTR:['style','class','srcset','name','target']
+                });
+                for (const a of fragment.querySelectorAll('a[href]')) {
+                    if (!/^https?:\/\//i.test(a.getAttribute('href'))) a.removeAttribute('href');
+                    else { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+                }
+                viewer.replaceChildren(fragment);
+            } else viewer.textContent = text;
+            applyThemeStyles();
+            viewer.scrollTop = (currentBook.txtPos || 0) * viewer.scrollHeight;
+            viewer.onscroll = () => {
+                const max = viewer.scrollHeight - viewer.clientHeight;
+                const p = max > 0 ? Math.max(0, Math.min(100, viewer.scrollTop / max * 100)) : 100;
+                byId('progTag').textContent = p.toFixed(1) + '%';
+                updateProgress(p,{txtPos:viewer.scrollTop / viewer.scrollHeight});
+            };
+            viewer.onscroll();
+        }
+
+        async function extractCover(buf, path) {
+            let document;
+            try {
+                if (/\.epub$/i.test(path)) {
+                    document = ePub();
+                    await openEpub(document,buf);
+                    const url = await document.coverUrl();
+                    if (!url || !url.startsWith('blob:')) return '';
+                    const blob = await (await fetch(url)).blob();
+                    return await new Promise((resolve,reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = () => reject(reader.error);
+                        reader.readAsDataURL(blob);
+                    });
+                }
+                document = await loadPdf(buf);
+                const page = await document.getPage(1);
+                const canvas = element('canvas');
+                const raw = page.getViewport({scale:1});
+                const vp = page.getViewport({scale:Math.min(384/raw.width,512/raw.height)});
+                canvas.width = vp.width;
+                canvas.height = vp.height;
+                await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+                return canvas.toDataURL('image/jpeg',.8);
+            } catch { return ''; }
+            finally { await document?.destroy(); }
+        }
+
+        function showFilteredBooks(filter = null) {
+            if (byId('view-library').style.display === 'none') switchMainView('library');
+            if (filter) toggleSidebar(false);
+            renderGrid(filter);
+        }
+        const safeCover = value => typeof value === 'string' && /^data:image\/(?:jpe?g|png|gif|webp|avif);base64,/i.test(value);
+        let gridGeneration = 0;
+        function renderGrid(filter = null) {
+            if (!db) return;
+            const generation = ++gridGeneration;
+            const grid = byId('libraryGrid');
+            const query = byId('searchInput').value.trim().toLowerCase();
+            const req = db.transaction('books').objectStore('books').getAll();
+            req.onerror = storageError;
+            req.onsuccess = () => {
+                if (generation !== gridGeneration) return;
+                const books = req.result;
+                const dirs = new Set();
+                globalTags.clear();
+                grid.replaceChildren();
+                for (const book of books.sort((a,b) => Number(b.progress || 0) - Number(a.progress || 0))) {
+                    const tags = Array.isArray(book.tags) ? book.tags.filter(t => typeof t === 'string') : [];
+                    tags.forEach(t => globalTags.add(t));
+                    if (book.folder) dirs.add(book.folder);
+                    const title = String(book.title || book.path);
+                    if (!title.toLowerCase().includes(query)) continue;
+                    if (filter && book.folder !== filter && !tags.includes(filter)) continue;
+                    const card = action(null, 'book-card flex flex-col', () => openReader(book));
+                    const cover = element('span', 'cover-box mb-2');
+                    const fallback = element('span','no-cover-label',title);
+                    if (safeCover(book.cover)) {
+                        const img = element('img','w-full h-full object-cover');
+                        img.alt = '';
+                        img.loading = 'lazy';
+                        img.onerror = () => img.replaceWith(fallback);
+                        img.src = book.cover;
+                        cover.appendChild(img);
+                    } else cover.appendChild(fallback);
+                    const p = Math.min(100, Math.max(0, Number(book.progress) || 0));
+                    cover.appendChild(element('span','absolute bottom-2 right-2 bg-green-800 text-white text-xs px-2 py-1 rounded-lg',p >= 99.5 ? '已读完' : p.toFixed(0) + '%'));
+                    card.title = title;
+                    card.append(cover, element('span','book-title',title));
+                    grid.appendChild(card);
+                    if (grid.dataset.restoreFocus === title) { card.focus({preventScroll:true}); delete grid.dataset.restoreFocus; }
+                }
+                if (!grid.childElementCount) {
+                    const empty = element('div','library-empty');
+                    empty.append(
+                        element('h3', '', books.length ? '没有匹配的书籍' : '从一本书开始'),
+                        element('p', '', books.length ? '试试其他书名，或清除当前筛选。' : '在此设备导入 EPUB、PDF、TXT 或 Markdown。书籍与笔记留在本机浏览器，不会自动发布到小屋。'),
+                        action(books.length ? '查看全部藏书' : '选择本机书籍', 'import-books', books.length ? () => { byId('searchInput').value = ''; renderGrid(); } : pickBooks)
+                    );
+                    grid.appendChild(empty);
+                }
+                byId('tagList').replaceChildren(...Array.from(globalTags,t => action(t,'tag-pill',() => showFilteredBooks(t))));
+                byId('dirList').replaceChildren(...Array.from(dirs,d => action('📁 ' + d,'w-full text-left px-4 py-2 text-xs truncate',() => showFilteredBooks(d))));
+                updateSuggestedTagsUI();
+            };
+        }
+        function updateProgress(progress, metadata) {
+            if (!currentBook) return;
+            const path = currentBook.path;
+            const changes = {progress:Number(progress),...metadata};
+            Object.assign(currentBook,changes);
+            const store = db.transaction('books','readwrite').objectStore('books');
+            store.get(path).onsuccess = e => {
+                const saved = e.target.result;
+                if (saved) store.put({...saved,...changes});
+            };
+        }
+        function updateMode(mode) {
+            prefs.mode = mode;
+            updateModeBtnUI();
+            savePrefs();
+            if (currentRendition) {
+                currentRendition.spread(mode === 'double' ? 'always' : 'none');
+                currentRendition.resize();
+            } else if (currentPDF) renderPDF(currentBook.lastPage);
+        }
+        function clearCache() {
+            if (!db || !confirm('清空本机保存的书籍、进度和笔记？操作无法撤销。请先备份原书与索引。')) return;
+            db.close();
+            const req = indexedDB.deleteDatabase('SomniaLibrary_v34');
+            req.onsuccess = () => location.reload();
+            req.onblocked = () => alert('请关闭其他本机书库页面后再试。');
+            req.onerror = () => location.reload();
+        }
+        window.updateSettings = () => { prefs.controls.click = document.getElementById('check-click').checked; prefs.controls.wheel = document.getElementById('check-wheel').checked; prefs.controls.keys = document.getElementById('check-keys').checked; savePrefs(); };
+        
+        function updatePdfScaleSlider() { prefs.pdfScale = document.getElementById('pdfSlider').value; savePrefs(); if(currentPDF) renderPDF(currentBook.lastPage); }
+        function resetPdfScale() { prefs.pdfScale = 'auto'; document.getElementById('pdfSlider').value = 1; savePrefs(); if(currentPDF) renderPDF(currentBook.lastPage); }
+        
+        function handleGlobalKey(e) {
+            if (e.key === 'Escape') {
+                if (!byId('donateModal').classList.contains('hidden')) byId('donateModal').classList.add('hidden');
+                else if (document.querySelector('.slide-panel.active')) togglePanel(null);
+                else if (currentBook) closeViewer();
+                else toggleSidebar(false);
+                return;
+            }
+            if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+            if (!currentBook && e.ctrlKey && e.key.toLowerCase() === 'e') { e.preventDefault(); exportIndexOnly(); return; }
+            if (!currentBook && e.ctrlKey && e.key.toLowerCase() === 'i') { e.preventDefault(); byId('importInput').click(); return; }
+            if (!currentBook || !prefs.controls.keys || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.key === 'ArrowRight' || (e.key === ' ' && e.target.tagName !== 'BUTTON')) { e.preventDefault(); doNext(); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); doPrev(); }
+        }
+        window.onkeydown = handleGlobalKey;
+
+        window.onwheel = e => { 
+            if (document.getElementById('viewer-main').style.display !== 'flex' || wheelBusy || !prefs.controls.wheel) return; 
+            if (currentBook && (currentBook.type === 'TXT' || currentBook.type === 'MD')) return;
+            
+            if (e.ctrlKey || Math.abs(e.deltaY) < 40 || document.querySelector('.slide-panel.active')) return;
+            if (currentPDF && byId('pdf-viewer').scrollHeight > byId('pdf-viewer').clientHeight + 2) return;
+            wheelBusy = true; 
+            if(e.deltaY > 0) doNext(); else doPrev(); 
+            setTimeout(()=>wheelBusy=false, 500); 
+        };
+        
+        function doNext() { const activeV = document.querySelector('#render-area > div:not(.hidden):not([style*="display: none"])'); if(activeV && !['epub-viewer', 'pdf-viewer'].includes(activeV.id)) { activeV.scrollTop += window.innerHeight * 0.7; return; } if(currentPDF) { let s = (prefs.mode==='double'&&currentBook.lastPage>1)?2:1; if(currentBook.lastPage+s<=currentPDF.numPages) renderPDF(currentBook.lastPage+=s); } else currentRendition?.next(); }
+        function doPrev() { const activeV = document.querySelector('#render-area > div:not(.hidden):not([style*="display: none"])'); if(activeV && !['epub-viewer', 'pdf-viewer'].includes(activeV.id)) { activeV.scrollTop -= window.innerHeight * 0.7; return; } if(currentPDF) { let s = (prefs.mode==='double'&&currentBook.lastPage>2)?2:1; if(currentBook.lastPage-s>=1) renderPDF(currentBook.lastPage-=s); } else currentRendition?.prev(); }
+        function handleAreaClick(e) { if(document.querySelector('.slide-panel.active')) togglePanel(null); hideHighlightTriggers(); }
+        function handleFlipZoneClick(dir) { if(!prefs.controls.click || (currentBook && ['TXT', 'MD'].includes(currentBook.type))) return; togglePanel(null); if(dir === 'next') doNext(); else doPrev(); }
+        
+        function syncSettingsDOM() { try { const get = id => document.getElementById(id); if(get('check-click')) get('check-click').checked = prefs.controls.click; if(get('check-wheel')) get('check-wheel').checked = prefs.controls.wheel; if(get('check-keys')) get('check-keys').checked = prefs.controls.keys; if(get('fontLabel')) get('fontLabel').innerText = prefs.fontSize + 'px'; if(get('spacingSlider')) get('spacingSlider').value = prefs.letterSpacing; if(get('spacingLabel')) get('spacingLabel').innerText = prefs.letterSpacing + 'px'; if(get('pdfSlider')) get('pdfSlider').value = (prefs.pdfScale === 'auto' ? 1 : prefs.pdfScale); if(get('lineHeightSlider')) get('lineHeightSlider').value = prefs.lineHeight || 1.8; if(get('lineHeightLabel')) get('lineHeightLabel').innerText = prefs.lineHeight || 1.8; updateModeBtnUI(); updateNightIcon(); applyThemeStyles(); } catch(e) {} }
+        
+        function updateModeBtnUI() { const isD = prefs.mode==='double'; document.getElementById('mode-double').className = isD ? 'flex-1 py-2 text-xs rounded-lg bg-white shadow-sm font-bold text-blue-600' : 'flex-1 py-2 text-xs text-gray-400'; document.getElementById('mode-single').className = !isD ? 'flex-1 py-2 text-xs rounded-lg bg-white shadow-sm font-bold text-blue-600' : 'flex-1 py-2 text-xs text-gray-400'; }
+        function togglePanel(id) { ['toc-panel','settings-panel','notes-panel'].forEach(p=>{ const el = document.getElementById(p); if(p===id) el.classList.toggle('active'); else el.classList.remove('active'); }); }
+        function closeViewer() {
+            const path = currentBook?.title;
+            hideHighlightTriggers();
+            togglePanel(null);
+            pdfGeneration++;
+            currentBook = currentBookBuffer = currentRendition = null;
+            currentPDF?.destroy().catch(() => {});
+            currentPDF = null;
+            currentEpub?.destroy();
+            currentEpub = null;
+            byId('viewer-main').style.display = 'none';
+            for (const id of ['epub-viewer','txt-viewer','md-viewer','pdf-viewer']) {
+                const viewer = byId(id);
+                viewer.onscroll = null;
+                viewer.replaceChildren();
+                if (id === 'pdf-viewer') viewer.classList.add('hidden');
+                else viewer.style.display = 'none';
+            }
+            document.querySelector('main').inert = false;
+            toggleSidebar(false);
+            renderGrid();
+            byId('libraryGrid').dataset.restoreFocus = path || '';
+        }
+        function savePrefs() { try { localStorage.setItem('SomniaPrefs_v34', JSON.stringify(prefs)); } catch {} }
+
+        async function checkHandle() { db.transaction("config","readonly").objectStore("config").get("root").onsuccess=e=>{ if(e.target.result) rootHandle=e.target.result.handle; }; }
+        function updateSuggestedTagsUI() {
+            byId('suggestedTags').replaceChildren(...Array.from(globalTags,tag => action(tag,'tag-pill',() => addExistingTag(tag))));
+        }
+        function addExistingTag(tag) {
+            if (!currentBook) return;
+            currentBook.tags ||= [];
+            if (currentBook.tags.includes(tag)) return;
+            currentBook.tags.push(tag);
+            globalTags.add(tag);
+            writeBook(currentBook).catch(storageError);
+            renderBookTags();
+            updateSuggestedTagsUI();
+        }
+        function addBookTag() {
+            const field = byId('newTagInput');
+            if (field.value.trim()) addExistingTag(field.value.trim());
+            field.value = '';
+        }
+        function renderBookTags() {
+            byId('bookTags').replaceChildren(...(currentBook.tags || []).map(tag =>
+                action(tag + ' ×','tag-pill',() => {
+                    currentBook.tags = currentBook.tags.filter(t => t !== tag);
+                    writeBook(currentBook).catch(storageError);
+                    renderBookTags();
+                })
+            ));
+        }
+
+        // 索引只存元数据。旧索引中的空对象不能替换本机 Blob 或文件句柄。
+        function indexMetadata(item) {
+            if (!item || typeof item.path !== 'string' || !supportedPath(item.path)) throw Error('无法识别书目');
+            const path = item.path;
+            const clamp = (value,max) => Math.max(0,Math.min(max,Number(value) || 0));
+            const notes = Array.isArray(item.notes) ? item.notes.filter(n =>
+                n && typeof n.text === 'string' && typeof (n.loc || n.cfi) === 'string'
+            ).map(n => ({
+                text:n.text, comment:String(n.comment || ''), time:Number(n.time) || Date.now(),
+                loc:n.loc || n.cfi, type:n.type === 'pdf' ? 'pdf' : 'epub'
+            })) : [];
+            return {
+                path, type:path.split('.').pop().toUpperCase(),
+                title:String(item.title || path.split('/').pop()), folder:String(item.folder || '导入书籍'),
+                progress:clamp(item.progress,100), lastPage:Math.floor(clamp(item.lastPage,1e7)) || 1,
+                txtPos:clamp(item.txtPos,1), cfi:typeof item.cfi === 'string' ? item.cfi : undefined,
+                tags:Array.isArray(item.tags) ? item.tags.filter(t => typeof t === 'string') : [],
+                cover:safeCover(item.cover) ? item.cover : '', notes
+            };
+        }
+        async function exportIndexOnly() {
+            if (!db) return storageError();
+            const req = db.transaction('books').objectStore('books').getAll();
+            req.onerror = storageError;
+            req.onsuccess = () => {
+                if (!req.result.length) return alert('书库暂无藏书。');
+                const index = req.result.map(indexMetadata);
+                const link = element('a');
+                link.href = URL.createObjectURL(new Blob([JSON.stringify(index)],{type:'application/json'}));
+                link.download = 'Index_' + new Date().toISOString().slice(0,10) + '.json';
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href),30000);
+            };
+        }
+        async function importIndexOnly(ev) {
+            const file = ev.target.files[0];
+            ev.target.value = '';
+            if (!file || !db) return;
+            try {
+                const records = JSON.parse(await file.text()).map(indexMetadata);
+                if (!records.length || !confirm('导入 ' + records.length + ' 条索引？相同路径的进度和笔记将被替换。请先导出原索引备份。')) return;
+                const tx = db.transaction('books','readwrite');
+                const store = tx.objectStore('books');
+                for (const item of records) {
+                    store.get(item.path).onsuccess = e => {
+                        const existing = e.target.result || {};
+                        store.put({...existing,...item,cover:item.cover || existing.cover || ''});
+                    };
+                }
+                tx.oncomplete = () => {
+                    alert('导入完成。索引不包含原书，缺少原书时请重新导入对应文件。');
+                    switchMainView('library');
+                };
+                tx.onabort = () => alert('索引保存失败，请确认浏览器剩余空间。');
+            } catch { alert('无法导入此索引，请选择本地书库导出的 JSON 文件。'); }
+        }
+        function handleRename() { const n = prompt("重命名书库:", document.getElementById('libName').innerText); if(n){ document.getElementById('libName').innerText=n; localStorage.setItem('libName',n); } }
+
+        // ==========================================
+        // Crousimg 像素工坊核心逻辑
+        // ==========================================
+        let allImages = [];
+        let currentImgObject = null;
+        let selectedIndex = -1; 
+
+        ['folderInput', 'fileInput'].forEach(id => {
+            document.getElementById(id).addEventListener('change', function(event) {
+                const newFiles = Array.from(event.target.files).filter(file => file.type.startsWith('image/'));
+                if (newFiles.length === 0) return;
+                const newItems = newFiles.map(f => ({ file: f, rotation: 0 }));
+                allImages = allImages.concat(newItems);
+                if (selectedIndex === -1) selectedIndex = 0;
+                renderThumbnails(); loadAndPreviewImage(allImages[selectedIndex]); updateNavButtons();
+                this.value = '';
+            });
+        });
+
+        function switchImage(direction) {
+            const newIndex = selectedIndex + direction;
+            if (newIndex >= 0 && newIndex < allImages.length) {
+                selectedIndex = newIndex; renderThumbnails(); loadAndPreviewImage(allImages[selectedIndex]); updateNavButtons();
+            }
+        }
+
+        function updateNavButtons() {
+            const prevBtn = document.getElementById('prevBtn'); const nextBtn = document.getElementById('nextBtn');
+            if (allImages.length === 0) { prevBtn.disabled = true; nextBtn.disabled = true; return; }
+            prevBtn.disabled = selectedIndex <= 0; nextBtn.disabled = selectedIndex >= allImages.length - 1;
+        }
+
+        document.getElementById('prevBtn').addEventListener('click', () => switchImage(-1));
+        document.getElementById('nextBtn').addEventListener('click', () => switchImage(1));
+
+        function renderThumbnails() {
+            const container = document.getElementById('thumbnails'); container.innerHTML = '';
+            if (allImages.length === 0) {
+                container.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 20px; color: #9ca3af; font-size: 13px;">暂无图片，请上传</div>';
+                selectedIndex = -1;
+                document.getElementById('previewImage').src = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iMzAwIj48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2ZmZmZmZiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjOTQ5NDk0IiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyMCI+56m655m955S75biDIMK3IOmjjOiopzwvdGV4dD48L3N2Zz4=";
+                updateNavButtons(); return;
+            }
+            allImages.forEach((item, index) => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = `thumb-item ${index === selectedIndex ? 'selected' : ''}`;
+                const img = document.createElement('img'); img.alt = item.file.name;
+                const reader = new FileReader(); reader.onload = e => img.src = e.target.result; reader.readAsDataURL(item.file);
+                const delBtn = document.createElement('div'); delBtn.className = 'delete-btn'; delBtn.innerHTML = '&times;'; delBtn.title = '删除';
+                delBtn.onclick = (e) => { e.stopPropagation(); deleteImage(index); };
+                itemDiv.onclick = () => { selectedIndex = index; renderThumbnails(); loadAndPreviewImage(item); updateNavButtons(); };
+                itemDiv.appendChild(img); itemDiv.appendChild(delBtn); container.appendChild(itemDiv);
+            });
+        }
+
+        function deleteImage(index) {
+            allImages.splice(index, 1);
+            if (allImages.length === 0) selectedIndex = -1;
+            else if (index === selectedIndex) selectedIndex = index < allImages.length ? index : allImages.length - 1;
+            else if (index < selectedIndex) selectedIndex--;
+            renderThumbnails(); updateNavButtons();
+            if (selectedIndex !== -1) loadAndPreviewImage(allImages[selectedIndex]);
+        }
+
+        function loadAndPreviewImage(item) {
+            if(!item) return;
+            const reader = new FileReader();
+            reader.onload = function(event) { const img = new Image(); img.src = event.target.result; img.onload = function() { currentImgObject = img; redrawPreview(); }; };
+            reader.readAsDataURL(item.file);
+        }
+
+        function debounce(func, wait) {
+            let timeout; return function(...args) { clearTimeout(timeout); timeout = setTimeout(() => func.apply(this, args), wait); };
+        }
+
+        function getRotatedSource(img, rotation) {
+            if (rotation === 0) return img;
+            const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+            if (rotation === 90 || rotation === 270) { canvas.width = img.height; canvas.height = img.width; } else { canvas.width = img.width; canvas.height = img.height; }
+            ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate(rotation * Math.PI / 180); ctx.drawImage(img, -img.width / 2, -img.height / 2);
+            return canvas;
+        }
+
+        function redrawPreview() {
+            if (!currentImgObject || selectedIndex === -1) return;
+            const rotation = allImages[selectedIndex].rotation;
+            const sourceImg = getRotatedSource(currentImgObject, rotation);
+            const dpi = parseInt(document.getElementById('dpiInput').value) || 300;
+            const widthCm = parseFloat(document.getElementById('widthInput').value) || 29.7;
+            const heightCm = parseFloat(document.getElementById('heightInput').value) || 21;
+            const widthPx = cmToPx(widthCm, dpi); const heightPx = cmToPx(heightCm, dpi);
+            document.getElementById('previewSizeTag').textContent = `尺寸: ${widthCm} x ${heightCm} cm`; document.getElementById('previewPxTag').textContent = `像素: ${widthPx} x ${heightPx} px`;
+            const marginTop = mmToPx(parseInt(document.getElementById('marginTopInput').value) || 0); const marginBottom = mmToPx(parseInt(document.getElementById('marginBottomInput').value) || 0);
+            const marginLeft = mmToPx(parseInt(document.getElementById('marginLeftInput').value) || 0); const marginRight = mmToPx(parseInt(document.getElementById('marginRightInput').value) || 0);
+            if (widthPx <= 0 || heightPx <= 0) return;
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const previewScale = Math.min(1,1440/Math.max(widthPx,heightPx));
+            canvas.width = Math.round(widthPx * previewScale);
+            canvas.height = Math.round(heightPx * previewScale);
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(previewScale,previewScale);
+            const availW = widthPx - marginLeft - marginRight; const availH = heightPx - marginTop - marginBottom;
+            if (availW > 0 && availH > 0) { const scale = Math.min(availW / sourceImg.width, availH / sourceImg.height); const drawW = sourceImg.width * scale; const drawH = sourceImg.height * scale; const x = marginLeft + (availW - drawW) / 2; const y = marginTop + (availH - drawH) / 2; ctx.drawImage(sourceImg, x, y, drawW, drawH); }
+            document.getElementById('previewImage').src = canvas.toDataURL('image/jpeg');
+        }
+
+        const debouncedRedraw = debounce(redrawPreview, 100);
+        ['widthInput', 'heightInput', 'dpiInput', 'marginTopInput', 'marginBottomInput', 'marginLeftInput', 'marginRightInput'].forEach(id => { document.getElementById(id).addEventListener('input', debouncedRedraw); });
+        document.getElementById('swapButton').addEventListener('click', function() { const w = document.getElementById('widthInput'); const h = document.getElementById('heightInput'); [w.value, h.value] = [h.value, w.value]; redrawPreview(); });
+        document.getElementById('rotateButton').addEventListener('click', function() { if (selectedIndex === -1) return alert('请先选择一张图片'); allImages[selectedIndex].rotation = (allImages[selectedIndex].rotation + 90) % 360; redrawPreview(); });
+        document.querySelectorAll('.preset-buttons button').forEach(button => { button.addEventListener('click', function() { applyPreset(this.dataset.preset); }); });
+        document.getElementById('presetSelect').addEventListener('change', function() { applyPreset(this.value); });
+
+        function applyPreset(preset) {
+            if (!preset) return; let w, h;
+            switch (preset) { case 'A5': w=14.8;h=21; break; case 'A4': w=29.7;h=21; break; case 'A3': w=29.7;h=42; break; case 'A2': w=42;h=59.4; break; case 'A1': w=59.4;h=84.1; break; case '1inch': w=2.5;h=3.5; break; case '2inch': w=3.5;h=4.5; break; case '3inch': w=5.1;h=7.6; break; case '5inch': w=8.9;h=12.7; break; case '6inch': w=10.2;h=15.2; break; case '7inch': w=12.7;h=17.8; break; case '8inch': w=15.2;h=20.3; break; case '10inch': w=20.3;h=25.4; break; case '12inch': w=25.4;h=30.5; break; case '14inch': w=28;h=35.6; break; case '16inch': w=30.5;h=40.6; break; case '18inch': w=35.6;h=45.7; break; case '20inch': w=40.6;h=50.8; break; case '24inch': w=50.8;h=61; break; case '30inch': w=61;h=76.2; break; case '32inch': w=66;h=81.3; break; case '36inch': w=61;h=91.4; break; }
+            if (w && h) { document.getElementById('widthInput').value = w; document.getElementById('heightInput').value = h; redrawPreview(); }
+        }
+        function cmToPx(cm, dpi) { return Math.round(cm * dpi / 2.54); }
+        function mmToPx(mm) { const dpi = parseInt(document.getElementById('dpiInput').value); return Math.round(mm * dpi / 25.4); }
+
+        document.getElementById('exportButton').addEventListener('click', async function() {
+            if (allImages.length === 0) return alert('请先选择图片！');
+            const { jsPDF } = window.jspdf;
+            const widthCm = parseFloat(document.getElementById('widthInput').value); const heightCm = parseFloat(document.getElementById('heightInput').value);
+            const dpi = parseInt(document.getElementById('dpiInput').value); const widthPx = cmToPx(widthCm, dpi); const heightPx = cmToPx(heightCm, dpi);
+            const marginTop = mmToPx(parseInt(document.getElementById('marginTopInput').value)||0); const marginBottom = mmToPx(parseInt(document.getElementById('marginBottomInput').value)||0);
+            const marginLeft = mmToPx(parseInt(document.getElementById('marginLeftInput').value)||0); const marginRight = mmToPx(parseInt(document.getElementById('marginRightInput').value)||0);
+            if (![widthPx,heightPx,dpi].every(value => Number.isFinite(value) && value > 0) ||
+                [marginTop,marginBottom,marginLeft,marginRight].some(value => value < 0) ||
+                marginLeft + marginRight >= widthPx || marginTop + marginBottom >= heightPx) {
+                return alert('请检查画布尺寸、DPI 和边距。');
+            }
+            if (widthPx * heightPx > 100e6 || Math.max(widthPx,heightPx) > 16384) return alert('画布过大，请减小尺寸或 DPI。');
+            const pdf = new jsPDF({ orientation: widthCm > heightCm ? 'landscape' : 'portrait', unit: 'cm', format: [widthCm, heightCm] });
+            const progressBar = document.getElementById('progressBar'); document.getElementById('progressContainer').classList.add('show');
+            
+            const items = allImages.map(item => ({...item}));
+            this.disabled = true;
+            try {
+                for (const [index,item] of items.entries()) {
+                    if (index > 0) pdf.addPage([widthCm, heightCm], widthCm > heightCm ? 'landscape' : 'portrait');
+                    const url = URL.createObjectURL(item.file);
+                    const img = new Image();
+                    img.src = url;
+                    try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+                    const canvas = element('canvas');
+                    canvas.width = widthPx;
+                    canvas.height = heightPx;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(0,0,widthPx,heightPx);
+                    const source = getRotatedSource(img,item.rotation);
+                    const availW = widthPx - marginLeft - marginRight;
+                    const availH = heightPx - marginTop - marginBottom;
+                    const scale = Math.min(availW / source.width,availH / source.height);
+                    const x = marginLeft + (availW - source.width * scale) / 2;
+                    const y = marginTop + (availH - source.height * scale) / 2;
+                    ctx.drawImage(source,x,y,source.width * scale,source.height * scale);
+                    pdf.addImage(canvas.toDataURL('image/jpeg'), 'JPEG', 0, 0, widthCm, heightCm);
+                    canvas.width = 0;
+                    progressBar.style.width = (index+1) / items.length * 100 + '%';
+                }
+                pdf.save('Crous_Export.pdf');
+            } catch { alert('导出失败，请确认图片可读取或降低输出 DPI。'); }
+            finally {
+                this.disabled = false;
+                progressBar.style.width = '0%';
+                byId('progressContainer').classList.remove('show');
+            }
+        });
+
+        // ==========================================
+        // HB1.6 智能画本核心逻辑
+        // ==========================================
+        const roleColors = new Map([['旁白','#555555']]);
+        const defaultDeepColors = ["#C62828", "#1565C0", "#2E7D32", "#5D4037", "#6A1B9A", "#004D40", "#BF360C", "#3E2723", "#880E4F", "#01579B", "#33691E", "#AD1457"];
+        function cleanRoleName(r){return r.trim().replace(/^【|】$/g,'').replace(/^「|」$/g,'').replace(/^"|"$/g,'').replace(/^“|”$/g,'').replace(/\s+/g,' ')}
+        function getRoleColor(role) {
+            if (!roleColors.has(role)) roleColors.set(role,defaultDeepColors[roleColors.size % defaultDeepColors.length]);
+            return roleColors.get(role);
+        }
+        function updateLegend() {
+            const list = byId('roleList');
+            list.replaceChildren();
+            for (const [role,color] of roleColors) {
+                const item = element('div','role-item');
+                const picker = element('input','color-box');
+                picker.type = 'color';
+                picker.value = color;
+                picker.setAttribute('aria-label',role + ' 的颜色');
+                const field = element('input','color-input px-2 py-1 text-xs border rounded-lg mr-2');
+                field.type = 'text';
+                field.maxLength = 7;
+                field.value = color;
+                field.setAttribute('aria-label',role + ' 的色值');
+                picker.oninput = () => field.value = picker.value;
+                field.oninput = () => { if (/^#[\da-f]{6}$/i.test(field.value)) picker.value = field.value; };
+                const apply = action('应用','btn-apply',() => {
+                    if (!/^#[\da-f]{6}$/i.test(field.value)) return alert('请输入六位十六进制颜色，例如 #285744。');
+                    roleColors.set(role,field.value);
+                    for (const node of byId('output').querySelectorAll('[data-role]')) {
+                        if (node.dataset.role === role) node.style.color = field.value;
+                    }
+                });
+                item.append(picker,element('span','role-name ml-3 flex-1',role),field,apply);
+                list.appendChild(item);
+            }
+        }
+        function rerenderOutput() {
+            const output = byId('output');
+            output.replaceChildren();
+            for (const block of parseDialogue(byId('input').value)) {
+                const line = element('div','',block.content);
+                line.style.minHeight = '1.5em';
+                if (block.type === 'dialogue') {
+                    line.dataset.role = block.role;
+                    line.style.color = getRoleColor(block.role);
+                }
+                output.appendChild(line);
+            }
+        }
+        function parseDialogue(t){const ls=t.split('\n'),res=[];let i=0;while(i<ls.length){const l=ls[i].trim();if(!l){res.push({type:'text',content:""});i++;continue}let m=l.match(/^([【「"“]?[\u4e00-\u9fa5a-zA-Z0-9_\s]+?[】」"”]?)[：:\s　]+(.*)$/);if(m&&m[1].replace(/[【】「」"“”]/g,'').trim().length<=12){let c=[m[1]+'：'+m[2]];i++;while(i<ls.length&&/^\s/.test(ls[i])&&ls[i].trim()){c.push(ls[i]);i++}res.push({type:'dialogue',role:cleanRoleName(m[1]),content:c.join('\n')});continue}res.push({type:'text',content:ls[i]});i++}return res}
+        function autoHighlight() {
+            roleColors.clear();
+            roleColors.set('旁白','#555555');
+            rerenderOutput();
+            updateLegend();
+        }
+        function manualHighlight() {
+            const role = cleanRoleName(byId('roleInput').value);
+            if (!role) return alert('请先输入角色名。');
+            const selection = window.getSelection();
+            if (!selection.rangeCount || selection.isCollapsed) return alert('请先选中下方的台词。');
+            const range = selection.getRangeAt(0);
+            if (!byId('output').contains(range.commonAncestorContainer)) return alert('请在着色结果中选取台词。');
+            const span = element('span','',selection.toString());
+            span.dataset.role = role;
+            span.style.color = getRoleColor(role);
+            range.deleteContents();
+            range.insertNode(span);
+            selection.removeAllRanges();
+            updateLegend();
+        }
+        function copyResult() {
+            if (!byId('output').textContent) return alert('请先粘贴剧本并着色。');
+            const range = document.createRange();
+            range.selectNodeContents(byId('output'));
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+            if (document.execCommand('copy')) {
+                window.getSelection().removeAllRanges();
+                alert('已复制');
+            } else alert('请按复制快捷键拷贝选中的剧本。');
+        }
+        updateLegend();
+
+    </script>
+</body>
+</html>
+

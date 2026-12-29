@@ -1,0 +1,115 @@
+:root {
+  --pine: #193d33;
+  --ink: #203b32;
+  --muted: #646b60;
+  --paper: #f8f5ed;
+  --line: #ded8c9;
+  --gold: #f5d69a;
+  --serif: "Songti SC", STSong, "Noto Serif CJK SC", SimSun, serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 15px/1.6 system-ui, "PingFang SC", "Microsoft Yahei", sans-serif; }
+h1,h2,h3,p { margin: 0; }
+[hidden] { display: none !important; }
+a,button { color: inherit; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+a:hover { text-decoration: underline; text-underline-offset: .3em; }
+button,input,textarea,select { font: inherit; color: inherit; border: 1px solid #c8c8b6; border-radius: 6px; background: transparent; min-width: 0; }
+button,select,input { min-height: 42px; font-size: 14px; padding: 0 12px; }
+button { cursor: pointer; white-space: nowrap; font-weight: 550; }
+button:hover { background: #f2eddf; }
+button.primary { background: var(--pine); color: #fff9eb; border-color: transparent; }
+button.primary:hover { background: #315f4d; }
+button.plain { color: #4f6358; border-color: transparent; padding: 0 6px; }
+button:disabled { opacity: .58; cursor: default; }
+:focus-visible { outline: 3px solid #bc893e; outline-offset: 2px; }
+svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.wrap { width: min(1160px, 90%); margin-inline: auto; }
+header { color: var(--paper); background: radial-gradient(ellipse at 75% 95%, #30594b, transparent 62%), var(--pine); padding-bottom: 76px; }
+nav,.intro,.brand,.heading,.controls,.manual,.meta,.merge,footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+nav { height: 74px; border-bottom: 1px solid #e8dfc333; font-size: 14px; }
+.brand { font: 700 19px/1.5 var(--serif); letter-spacing: .08em; justify-content: start; gap: 8px; }
+.intro { padding: 30px 0 0; }
+h1 { font: 700 clamp(34px, 4vw, 54px)/1.15 var(--serif); letter-spacing: .075em; }
+.intro p { margin-top: 12px; color: #e3e2d0; }
+.wave { width: 38%; height: auto; color: var(--gold); }
+main.wrap { margin-top: -40px; }
+.pages { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); background: #fffdf7; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 26px #3a2b0d0b, 0 3px #fffcf3, 0 4px #dfdacc; }
+.page { padding: 24px 30px; min-width: 0; display: flex; flex-direction: column; }
+.page + .page { border-left: 1px solid var(--line); background: linear-gradient(90deg, #8c6d3610, transparent 3%); }
+.heading { margin-bottom: 18px; }
+.controls { gap: 4px; }
+h2 { font: 700 22px/1.3 var(--serif); letter-spacing: .05em; }
+#input,#output {
+  width: 100%;
+  height: clamp(256px, 33vh, 420px);
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  padding: 4px 2px;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 17px/2 var(--serif);
+  color: #343a33;
+  background: repeating-linear-gradient(transparent 0 33px, #eae5d9 33px 34px) 0 4px;
+  background-attachment: local;
+}
+#output:empty::before { content: "着色后的画本会显示在这里"; color: var(--muted); }
+.manual,.meta { border-top: 1px solid var(--line); margin: 18px 0 10px; padding-top: 16px; }
+.manual input { flex: 1; }
+.meta { color: var(--muted); font-size: 13px; min-height: 59px; flex-wrap: wrap; }
+small { color: var(--muted); font-size: 13px; }
+.palette { padding: 38px 0 24px; }
+#roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 12px; }
+.role { display: grid; align-items: center; grid-template-columns: 38px minmax(54px, 1fr) 92px auto; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fffdf7; }
+.role strong { font-weight: 600; overflow-wrap: anywhere; }
+.role input[type=text] { width: 100%; font: 14px ui-monospace, monospace; padding: 0 8px; }
+.role input[type=color] { padding: 0; width: 38px; height: 38px; min-height: 38px; border: 0; cursor: pointer; border-radius: 50%; overflow: hidden; }
+.role ::-webkit-color-swatch-wrapper { padding: 0; }
+.role ::-webkit-color-swatch,.role ::-moz-color-swatch { border: none; }
+.role input:invalid { border-color: #a83c23; }
+.merge { justify-content: start; margin: 18px 0 8px; flex-wrap: wrap; }
+.merge h3 { font-size: 15px; }
+.merge select { width: min(176px, 33%); }
+#message:not(:empty) {
+  position: fixed; z-index: 2; inset: auto auto 24px 50%; transform: translateX(-50%); width: max-content; max-width: 90%;
+  color: #fffdf7; padding: 11px 20px; border-radius: 8px; background: var(--pine); box-shadow: 0 4px 14px #193d3329; pointer-events: none;
+}
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding: 16px 0 22px; }
+@media (max-width: 920px) {
+  .page { padding: 20px 16px; }
+  .controls { gap: 0; }
+  .heading { gap: 6px; }
+  .heading button { padding-inline: 8px; }
+  .controls .plain { padding-inline: 5px; }
+  h2 { font-size: 19px; }
+  .intro p { max-width: 25em; }
+}
+@media (max-width: 760px) {
+  .wrap { width: calc(100% - 32px); }
+  header { padding-bottom: 62px; }
+  nav { height: 61px; }
+  .intro { padding-top: 22px; position: relative; }
+  .intro p { max-width: none; font-size: 14px; }
+  .wave { width: min(34%, 165px); position: absolute; top: 27px; right: 0; }
+  .pages { grid-template-columns: minmax(0, 1fr); }
+  .page + .page { border-left: 0; border-top: 1px solid var(--line); background: none; }
+  .page { padding: 16px; }
+  .heading { margin-bottom: 12px; }
+  .role { gap: 8px; padding: 10px; }
+  .palette { padding-top: 28px; }
+  .merge { gap: 8px; }
+  .merge h3 { width: 100%; }
+  .merge select { flex: 1 1 34%; }
+  .merge button { flex: 1 1 100%; }
+  .manual input { font-size: 16px; }
+  .meta { min-height: 0; margin-bottom: 0; }
+}
+@media (max-width: 380px) {
+  .wave, #auto svg { display: none; }
+  .page { padding: 12px; }
+  .role { grid-template-columns: 32px minmax(42px,1fr) 82px auto; gap: 5px; }
+  .role input[type=color] { width: 32px; height: 32px; min-height: 32px; }
+  .manual { gap: 6px; }
+  .manual input { padding: 0 7px; font-size: 14px; }
+}

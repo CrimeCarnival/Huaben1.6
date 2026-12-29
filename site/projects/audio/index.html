@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102c26">
+  <meta name="description" content="在浏览器内将自己的本地音频转换为 PCM WAV，试听波形，下载文件。">
+  <title>SongDown · 本地音频工作台 · 绘可小屋</title>
+  <link rel="icon" href="/assets/logo.svg">
+  <link rel="stylesheet" href="./audio.css">
+  <script defer src="./audio.js"></script>
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/" class="brand"><img src="/assets/logo.svg" width="39" height="34" alt="">绘可小屋</a>
+      <a href="/#projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>返回项目</a>
+    </nav>
+  </header>
+  <main>
+    <section class="player" aria-label="试听转换后的音频">
+      <div class="turntable" aria-hidden="true">
+        <div class="record">
+          <div class="label">
+            <span>CROUS</span>
+            <span>STEREO</span>
+          </div>
+          <div class="spindle"></div>
+        </div>
+        <div class="arm">
+          <div class="needle"></div>
+          <div class="joint"></div>
+        </div>
+      </div>
+      <audio id="preview" preload="metadata"></audio>
+      <div class="transport">
+        <button disabled id="play" aria-label="播放试听" title="播放试听">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M8 4v16l13-8Z"/></svg>
+        </button>
+        <div class="track">
+          <canvas id="wave" aria-hidden="true"></canvas>
+          <input type="range" min="0" max="1" value="0" step="any" id="seek" aria-label="试听进度" disabled>
+          <div class="timing"><span id="elapsed">0:00</span><span id="length">0:00</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="workspace" aria-labelledby="tool">
+      <div class="tag">音频工作台</div>
+      <h1 id="tool">Song<span>Down</span></h1>
+      <p class="intro">把本地音频转换为 WAV，试听后即可下载。</p>
+      <input id="file" type="file" accept=".mp3,.wav,.flac,.ogg,.opus" hidden>
+      <button id="choose">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+        <strong id="filename">选择音频或拖到这里</strong>
+        <span id="details">MP3 · WAV · FLAC · OGG · OPUS</span>
+      </button>
+      <div class="settings">
+        <label>采样率
+          <select id="rate"><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option></select>
+        </label>
+        <label>声道
+          <select id="channels"><option value="keep">保留原声道</option><option value="mono">混合为单声道</option></select>
+        </label>
+      </div>
+      <a id="save" aria-disabled="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+        <span>下载 WAV</span>
+      </a>
+      <div id="message" role="status" aria-live="polite">输出格式为 16 位 PCM WAV</div>
+    </section>
+  </main>
+  <footer>
+    <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>文件只在本机处理</span>
+    <span>支持当前浏览器可解码的未加密音频</span>
+  </footer>
+</body>
+</html>

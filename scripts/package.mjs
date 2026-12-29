@@ -1,0 +1,26 @@
+// A source archive for Git-connected Netlify builds, never a dump of the worktree.
+import {readdir,readFile,mkdir,writeFile} from 'node:fs/promises'
+import JSZip from 'jszip'
+import {join} from 'node:path'
+const zip=new JSZip()
+async function include(path){
+  const files=await readdir(path,{withFileTypes:true})
+  for(const item of files){
+    const name=join(path,item.name)
+    if(item.name.startsWith('.')||item.isSymbolicLink()) continue
+    if(item.isDirectory()) await include(name)
+    else if(['site/assets/ipcontrol.jpg','site/assets/ipcontrol.mp4'].includes(name)||/\.(?:toml|md|html|m?js|css|txt|svg|woff2|webp)$/i.test(name)){
+      zip.file(name,await readFile(name))
+    }
+  }
+}
+for(const dir of ['site','netlify/functions','backend','scripts','agents','.codex/agents','docs']) await include(dir)
+for(const file of ['.gitignore','package.json','package-lock.json','README.md','netlify.toml','index.html']){
+  zip.file(file,await readFile(file))
+}
+const dest='release/Huaben1.6-Crous.zip'
+await mkdir('release',{recursive:true})
+const archive=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',platform:'UNIX'})
+await JSZip.loadAsync(archive,{checkCRC32:true})
+await writeFile(dest,archive)
+console.log(dest,archive.byteLength,'bytes')

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="在本地批量调整图片的打印尺寸、分辨率与四边留白，预览并下载 JPEG 或 ZIP。">
+  <meta name="theme-color" content="#173e33">
+  <link rel="canonical" href="https://crous.top/projects/image/">
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <title>像素工坊 · CrousIMG · 绘可小屋</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="/vendor/jszip.min.js"></script>
+  <script defer src="./script.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="add" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0-8h18"/></symbol>
+    <symbol id="rotate" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></symbol>
+    <symbol id="remove" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></symbol>
+    <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="privacy" viewBox="0 0 24 24"><path d="m12 3 8 3v6q0 6-8 10-8-4-8-10V6ZM8 12l3 3 5-6"/></symbol>
+  </svg>
+  <header>
+    <nav class="wrap">
+      <a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="35" height="30">绘可小屋</a>
+      <a href="/#projects" class="return"><svg><use href="#back"/></svg>返回项目</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="title">
+      <h1>像素工坊 <span>CrousIMG</span></h1>
+      <p class="privacy"><svg><use href="#privacy"/></svg>图片仅在本机处理</p>
+    </div>
+    <div class="workspace">
+      <section aria-label="图片与排版预览" class="proof">
+        <div class="toolbar">
+          <input type="file" id="fileInput" accept="image/*" multiple hidden>
+          <input type="file" id="folderInput" accept="image/*" multiple webkitdirectory hidden>
+          <button id="choose" class="solid"><svg><use href="#add"/></svg>添加图片</button>
+          <button id="chooseFolder"><svg><use href="#folder"/></svg>导入文件夹</button>
+          <div class="spacer"></div>
+          <button id="rotateButton" aria-label="顺时针旋转当前图片" title="顺时针旋转"><svg><use href="#rotate"/></svg></button>
+          <button id="removeButton" aria-label="移除当前图片" title="移除当前图片" disabled><svg><use href="#remove"/></svg></button>
+        </div>
+        <div id="stage">
+          <div id="paper"><canvas id="previewImage" width="420" height="297" aria-label="排版预览"></canvas></div>
+          <span class="measure" id="measureX"></span><span class="measure" id="measureY"></span>
+          <span class="drop">松开鼠标，添加图片</span>
+        </div>
+        <div class="caption"><span id="filename">示例图 · 日落小屋</span><span id="previewDimensions"></span></div>
+        <div class="tray">
+          <div class="tray-heading"><h2>图片列表 <span id="count">0</span></h2><button id="clearButton" hidden>清空列表</button></div>
+          <p id="empty">可将多张图片拖入预览区，统一设置打印尺寸。</p>
+          <div id="thumbnails" aria-label="选择要预览的图片"></div>
+        </div>
+      </section>
+      <section aria-label="打印参数与导出" class="settings">
+        <fieldset id="controls">
+          <legend class="sr-only">批量设置</legend>
+          <div class="heading"><h2>打印尺寸</h2><button id="resetButton">恢复默认</button></div>
+          <div id="presets" aria-label="常用尺寸"></div>
+          <label class="more">其他尺寸<select id="presetSelect"><option value="">选择纸张或相片尺寸</option></select></label>
+          <div class="size">
+            <label>宽度 <span>cm</span><input id="widthInput" type="number" inputmode="decimal" min=".01" value="29.7" step=".01"></label>
+            <button id="swapButton" aria-label="交换宽高" title="交换宽高"><svg><use href="#swap"/></svg></button>
+            <label>高度 <span>cm</span><input id="heightInput" type="number" inputmode="decimal" min=".01" value="21" step=".01"></label>
+            <label>分辨率 <span>DPI</span><input id="dpiInput" type="number" min="1" max="65535" step="1" value="300" inputmode="numeric"></label>
+          </div>
+          <div class="heading margin-heading"><h2>边距 <small>mm</small></h2><label class="sync"><input type="checkbox" id="sync">四边同步</label></div>
+          <div class="margins">
+            <label>上<input type="number" id="marginTopInput" min="0" step=".1" value="0" inputmode="decimal"></label>
+            <label>下<input type="number" id="marginBottomInput" min="0" step=".1" value="0" inputmode="decimal"></label>
+            <label>左<input type="number" id="marginLeftInput" min="0" step=".1" value="0" inputmode="decimal"></label>
+            <label>右<input type="number" id="marginRightInput" min="0" step=".1" value="0" inputmode="decimal"></label>
+          </div>
+          <div class="fit">
+            <label><input type="radio" name="fit" value="contain" checked>完整保留</label>
+            <label><input type="radio" name="fit" value="cover">居中裁满</label>
+          </div>
+        </fieldset>
+        <div class="result">
+          <div id="summary"><b>JPEG</b><span id="summaryText"></span></div>
+          <p role="status" id="notice" aria-live="polite"></p>
+          <progress id="progressBar" max="100" value="0" aria-label="导出进度" hidden></progress>
+          <div class="downloads">
+            <button id="singleButton" disabled>下载当前图</button>
+            <button id="exportButton" class="solid" disabled><svg><use href="#download"/></svg>批量导出 ZIP</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

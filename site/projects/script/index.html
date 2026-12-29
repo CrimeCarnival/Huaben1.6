@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>有声书画本 · 绘可小屋</title>
+  <meta name="theme-color" content="#193d33">
+  <meta name="description" content="在浏览器里给有声书台词分角色着色，合并别名，复制带颜色的画本。">
+  <link rel="icon" href="../../assets/logo.svg">
+  <link rel="stylesheet" href="./script.css">
+  <script defer src="./script.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <nav>
+        <a class="brand" href="/"><img src="../../assets/logo.svg" alt="" width="39" height="34">绘可小屋</a>
+        <a href="/#projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>返回项目</a>
+      </nav>
+      <div class="intro">
+        <div>
+          <h1>有声书画本</h1>
+          <p>按角色给台词上色，录音时一眼找到自己的那一句。</p>
+        </div>
+        <svg class="wave" viewBox="0 0 440 86" aria-hidden="true">
+          <path d="M3 43h434" opacity=".3" stroke-width="1"/>
+          <path id="signal" stroke-width="3"/>
+          <circle cx="221" cy="43" r="40" stroke-width="1" opacity=".45"/>
+          <rect x="212" y="19" width="18" height="32" rx="9"/>
+          <path d="M205 40v3a16 16 0 0 0 32 0v-3m-16 19v8m-7 0h14m-20-35h6m-6 6h6m14-6h6m-6 6h6"/>
+        </svg>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="pages">
+      <section class="page">
+        <div class="heading">
+          <h2><label for="input">剧本原文</label></h2>
+          <div class="controls">
+            <button class="plain" id="example">示例</button>
+            <button class="plain" id="clear">清空</button>
+            <button class="primary" id="auto">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 18 12-12 3 3L6 21H3Zm9-9 3 3m4-11v4m-2-2h4M5 5v4M3 7h4m12 8v4m-2-2h4"/></svg>
+              自动着色
+            </button>
+          </div>
+        </div>
+        <textarea id="input" spellcheck="false" aria-describedby="hint" placeholder="每行写一句台词，例如&#10;小满：今天开门吗？&#10;【阿秋】请进。"></textarea>
+        <div class="manual">
+          <input id="role" type="text" maxlength="48" list="names" aria-label="手动标选角色名" placeholder="输入或选择角色名">
+          <datalist id="names"></datalist>
+          <button id="mark">标选台词</button>
+        </div>
+        <small id="hint">在原文中选中一段台词，填写角色名后点「标选台词」。</small>
+      </section>
+      <section class="page">
+        <div class="heading">
+          <h2 id="preview">着色预览</h2>
+          <button class="primary" id="copy">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg>
+            带色复制
+          </button>
+        </div>
+        <div id="output" role="region" aria-labelledby="preview" tabindex="0"></div>
+        <div class="meta">
+          <span id="stats"></span>
+          <span>原文仅在本页处理</span>
+        </div>
+      </section>
+    </div>
+    <section class="palette">
+      <div class="heading">
+        <h2>角色配色</h2>
+        <button id="apply">应用所有颜色</button>
+      </div>
+      <div id="roles"></div>
+      <div class="merge" id="mergeSection">
+        <h3>合并角色</h3>
+        <select id="from" aria-label="要合并的角色"></select>
+        <span>合并到</span>
+        <select id="to" aria-label="保留的角色"></select>
+        <button id="merge">确认合并</button>
+        <button class="plain" id="undo" hidden>撤销合并</button>
+      </div>
+      <small id="mergeHint">合并后，两位角色沿用同一颜色，剧本里的称呼保持原样。</small>
+    </section>
+    <div id="message" role="status" aria-live="polite"></div>
+  </main>
+  <footer class="wrap">
+    <span>绘可小屋</span>
+    <a href="https://github.com/CrimeCarnival/HuaBen" target="_blank" rel="noopener noreferrer">HuaBen · GitHub ↗</a>
+  </footer>
+</body>
+</html>
