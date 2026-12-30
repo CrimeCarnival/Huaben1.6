@@ -2,6 +2,7 @@ import {
   createElement, Search,Moon,Sun,Menu,BookOpen,ArrowUpRight,Play,Pause,SkipForward,ChevronDown,LibraryBig,
   FolderOpen,ArrowRight,ChevronLeft,ChevronRight,Blocks,Feather,ArrowUp,X
 } from 'lucide'
+import { setupHero } from './hero-depth.js'
 import { setupRadio } from './radio.js'
 import { samples, notes } from './samples.js'
 import { openLibrary } from './virtual-library.js'
@@ -21,6 +22,7 @@ const icons = { Search,Moon,Sun,Menu,BookOpen,ArrowUpRight,Play,Pause,SkipForwar
 for(const node of $$('[data-icon]')) node.replaceWith(icon(icons[node.dataset.icon]))
 
 const root = document.documentElement
+const lightScene = setupHero($('#home'))
 function themeLabel(){
   const label = root.classList.contains('dark') ? '切换暮色' : '切换夜景'
   $('#theme').setAttribute('aria-label',label)
@@ -30,6 +32,7 @@ themeLabel()
 $('#theme').onclick = () => {
   const night = root.classList.toggle('dark')
   themeLabel()
+  lightScene(night)
   try{localStorage.setItem('crous-night',night ? 'yes' : 'no')}catch{}
 }
 const menu = $('#menu')
@@ -50,13 +53,6 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hou
 const clock = () => $('#clock').textContent = timeFormat.format(new Date())
 clock()
 setInterval(clock,15000)
-for(let i=0;i<33;i++){
-  const dot=el('i')
-  const size=1+Math.random()*2
-  dot.style.cssText='left:'+Math.random()*100+'%;top:'+(50+50*Math.random())+'%;width:'+size+'px;height:'+size+'px;animation-delay:-'+Math.random()*9+'s'
-  $('#lights').append(dot)
-}
-
 const panel=$('#panel'), body=$('#panel-body')
 const groups={books:'全部书籍',projects:'我的项目',posts:'全部图文',all:'搜索小屋'}
 let books=[],posts=[],shelfPage=0,perPage,reading,waiting=true
@@ -113,11 +109,13 @@ function makeBook(b){
   shape.setAttribute('aria-hidden','true')
   function fallback(){
     const hue=(b.title.charCodeAt(0)*37)%360
+    cover.replaceChildren()
     cover.classList.add('fallback')
     cover.style.setProperty('--hue',hue)
   }
-  if(b.cover || b.art!=null){
+  if(b.cover || samples.includes(b)){
     const img=picture(b.cover||'/assets/covers.webp','',fallback,b.cover?'lazy':'eager')
+    cover.append(img)
     if(b.cover){
       // Fit the physical book to its image, keeping the slot and the shelf fixed.
       const fit=()=>{
@@ -130,8 +128,13 @@ function makeBook(b){
       img.className='art'
       img.style.setProperty('--x',b.art%3*50+'%')
       img.style.setProperty('--y',Math.floor(b.art/3)*100+'%')
+      const copy=el('span','sample-copy')
+      const subtitle=el('small','sample-subtitle',b.subtitle)
+      copy.dataset.art=b.art
+      subtitle.lang='en'
+      copy.append(el('b','sample-title',b.title),subtitle)
+      cover.append(copy)
     }
-    cover.append(img)
   }else fallback()
   shape.append(el('span','back'),el('span','spine'),el('span','edges'),cover)
   item.append(shape)

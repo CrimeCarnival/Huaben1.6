@@ -4,6 +4,7 @@ import {chromium} from 'playwright-core'
 import {server} from '../backend/dev.mjs'
 import {localStore} from '../backend/local-store.mjs'
 import {projects} from '../site/projects.js'
+import {samples} from '../site/samples.js'
 import {tracks} from '../site/tracks.js'
 import {mkdtemp,rm,readFile,stat} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -82,11 +83,11 @@ async function checkWidths(page,route){
   }
 }
 
-async function checkCovers(page,selector,count){
+async function checkCovers(page,selector,count,sample=false){
   const images=page.locator(selector)
   assert.equal(await images.count(),count)
   for(const image of await images.all()){
-    assert(await image.evaluate(async img=>{
+    assert(await image.evaluate(async (img,sample)=>{
       await img.decode()
       // Decoding may finish before the load listener has adjusted the book's geometry.
       if(!img.classList.contains('art')&&!img.closest('.book').style.getPropertyValue('--cover-ratio')){
@@ -94,12 +95,58 @@ async function checkCovers(page,selector,count){
       }
       const cover=img.closest('.cover')
       const ratio=img.naturalWidth/img.naturalHeight
-      const intact=img.classList.contains('art') || (getComputedStyle(img).objectFit==='contain'
+      const intact=sample || (getComputedStyle(img).objectFit==='contain'
         && Math.abs(cover.clientWidth - cover.clientHeight*ratio) <= 1 + ratio)
-      return img.naturalWidth>0 && !cover.textContent.trim() && intact
+      return img.naturalWidth>0 && (sample || !cover.textContent.trim()) && intact
         && img.clientWidth>=cover.clientWidth && img.clientHeight>=cover.clientHeight
-    }),selector+' must fill the book without a text overlay')
+    },sample),selector+' must fill the book and leave uploaded covers unlabelled')
   }
+}
+
+async function checkSampleCovers(page,shelf){
+  await checkCovers(page,shelf+' .cover img.art',samples.length,true)
+  for(const {id,title,subtitle} of samples){
+    const copy=page.locator(shelf+' .volume[data-book-id="'+id+'"] .cover .sample-copy')
+    assert.equal(await copy.locator('b.sample-title:visible').textContent(),title)
+    assert.equal(await copy.locator('small.sample-subtitle:visible').textContent(),subtitle)
+  }
+}
+
+async function checkHero(page){
+  await page.evaluate(()=>document.fonts.ready)
+  const hero=await page.locator('#home').boundingBox()
+  const move=x=>page.mouse.move(hero.x+x*hero.width,hero.y+hero.height*.4)
+  const controls=()=>page.locator('#navigation,.hero .action,#theme').evaluateAll(nodes=>
+    nodes.map(node=>node.getBoundingClientRect().toJSON()))
+  const fixed=await controls()
+
+  // Reduced motion is the initial preference of this browser context.
+  await move(.9)
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  assert.equal(await page.locator('#lights').evaluate(el=>el.style.transform),'')
+
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const offset=sign=>page.waitForFunction(direction=>{
+    const transform=getComputedStyle(document.querySelector('#lights')).transform
+    if(transform==='none')return false
+    const x=new DOMMatrixReadOnly(transform).m41
+    return Math.abs(x)>.1 && (!direction || Math.sign(x)===direction) ? Math.sign(x) : false
+  },sign)
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)))
+  await move(.1)
+  const left=await (await offset(0)).jsonValue()
+  await move(.9)
+  await offset(-left)
+  assert.deepEqual(await controls(),fixed,'moving scenery must not move the main links')
+  await page.click('#theme')
+  assert(await page.locator('html.dark').count())
+  await page.mouse.move(hero.x+hero.width/2,hero.y+hero.height+12)
+  await page.waitForFunction(()=>!document.querySelector('#lights').style.transform)
+  await page.click('.hero .action[href="#books"]')
+  await page.waitForURL('**/#books')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.click('#navigation a[href="#home"]')
+  await page.waitForURL('**/#home')
 }
 
 async function checkLocalFilm(page){
@@ -160,7 +207,7 @@ try{
   await guest.goto(base)
   await guest.locator('.volume').first().waitFor()
   assert.equal(await guest.locator('.volume').count(),6)
-  await checkCovers(guest,'#volumes .cover img.art',6)
+  await checkSampleCovers(guest,'#volumes')
   assert.equal(await guest.locator('a[href*="/admin"],a[href*="/dashboard"]').count(),0)
   await checkPlayer(guest)
   assert.equal(await guest.locator('#about p').innerText(),'我是绘可，开了一家影像馆。日常拍照、做设计，也喜欢把工作里重复的小事做成趁手的工具。')
@@ -220,8 +267,7 @@ try{
     await guest.goto(base)
   }
   await guest.locator('#volumes .volume').first().waitFor()
-  await guest.click('#theme')
-  assert(await guest.locator('html.dark').count())
+  await checkHero(guest)
   await guest.click('[data-search="all"]')
   await guest.fill('.browse input','山居')
   await guest.click('.result')
@@ -237,7 +283,7 @@ try{
   await guest.click(libraryButton)
   await guest.locator('.vl-room[open] .vl-panorama.vl-ready').waitFor()
   assert.equal(await guest.locator('.vl-slot').count(),6)
-  await checkCovers(guest,'.vl-slot .cover img.art',6)
+  await checkSampleCovers(guest,'.vl-slot')
   await guest.waitForFunction(()=>document.querySelector('.vl-slot').getAnimations().every(a=>
     a.effect.getTiming().iterations===Infinity || a.playState==='finished'))
   await guest.click('.vl-filter[data-kind=reading]')

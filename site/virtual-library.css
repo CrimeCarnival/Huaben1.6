@@ -163,6 +163,7 @@ body:has(.vl-room[open]) #volumes .volume{visibility:hidden}
  text-shadow:0 2px 3px #180d00;
 }
 .vl-ribbon{position:absolute;transform:translateZ(9px);top:-3px;right:12%;background:#a33a22;width:12%;height:18%;clip-path:polygon(0 0,100% 0,100% 100%,50% 73%,0 100%);box-shadow:0 2px 5px #0005}
+.cover:has(.sample-copy) + .vl-ribbon{right:6%;width:8%;height:10.5%}
 .vl-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .vl-empty,.vl-index{background:var(--vl-glass);box-shadow:0 14px 50px #090e0f45;backdrop-filter:blur(16px);border:1px solid var(--vl-edge);border-radius:12px}
 .vl-empty{text-align:center;padding:52px 16px 44px}
@@ -178,7 +179,8 @@ body:has(.vl-room[open]) #volumes .volume{visibility:hidden}
 .vl-record:hover{color:var(--vl-gold)}
 .vl-record .vl-thumb{display:block;flex:none;width:50px;margin:0 2px 0 4px;pointer-events:none}
 .vl-record .vl-thumb .book{transform:rotateY(-13deg)}
-.vl-record .vl-thumb .cover{font-size:12cqw}
+.vl-record .vl-thumb .sample-title{font-size:18cqw;letter-spacing:.015em;text-indent:.015em}
+.vl-record .vl-thumb .sample-subtitle{display:none}
 .vl-details{min-width:0;flex:1;overflow-wrap:anywhere}
 .vl-name,.vl-author{display:block}
 .vl-name{font:700 18px/1.5 var(--serif)}
