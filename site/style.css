@@ -34,7 +34,7 @@ svg{width:1.28em;height:1.28em;flex-shrink:0}
 .dark .landscape .night{opacity:1;background-image:url(/assets/moon.webp)}
 .landscape:after{content:'';background:linear-gradient(180deg,#04151675,transparent 21%,transparent 78%,#05140fb0),linear-gradient(90deg,#061b1c7a 0,#0d202142 32%,transparent 62%)}
 #lights i{position:absolute;background:#ffdf70;box-shadow:0 0 5px 1px #ffb62b,0 0 14px 2px #ffc86d99;border-radius:100%;animation:float 9s ease-in-out infinite;opacity:0}
-@keyframes float{0%,100%{opacity:0}45%{opacity:.83}70%{opacity:.1;transform:translate(24px,-48px)}100%{transform:translate(6px,-58px)}}
+@keyframes float{0%,100%{opacity:0}45%{opacity:.83}70%{opacity:.1;transform:translateX(14px)}100%{transform:translateX(6px)}}
 .topbar,.hero-bottom{position:absolute;display:flex;align-items:center;justify-content:space-between;left:5.25%;right:5.25%;margin:auto;max-width:1590px;z-index:2}
 .topbar{height:clamp(75px,6.75vw,102px);top:0;text-shadow:0 1px 8px #08242255}
 .brand,.tools,.tools a,.tools button,.topbar nav,.actions,.action,.down,.title,.section-head,.more,.book-actions,.book-actions>*,
@@ -49,6 +49,8 @@ svg{width:1.28em;height:1.28em;flex-shrink:0}
 .tools{gap:8px}
 .tools a,.tools button,.down{width:42px;height:44px}
 .tools svg{width:22px;height:22px}
+#tilt[aria-pressed="true"]{color:var(--honey)}
+@media(max-width:1000px){.tools:has(#tilt:not([hidden])) :is(.git,.divider){display:none}}
 .tools .git svg{width:23px;height:23px}
 .divider{width:1px;height:19px;background:#ffffff65;margin:0 7px}
 .tools #menu,.dark #theme svg:first-child,html:not(.dark) #theme svg:nth-child(2){display:none}

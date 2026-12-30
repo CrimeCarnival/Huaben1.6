@@ -112,10 +112,59 @@ async function checkSampleCovers(page,shelf){
   }
 }
 
+async function horizontalOffset(page,sign=0){
+  const result=await page.evaluate(async direction=>{
+    const read=()=>{
+      const transform=getComputedStyle(document.querySelector('#lights')).transform
+      return transform==='none' ? 0 : new DOMMatrixReadOnly(transform).m41
+    }
+    let previous=read()
+    const end=performance.now()+7000
+    while(performance.now()<end){
+      await new Promise(resolve=>requestAnimationFrame(resolve))
+      const x=read()
+      if(x===previous && Math.abs(x)>.1 && (!direction || Math.sign(x)===direction))return x
+      previous=x
+    }
+    throw Error('No stable displacement in the expected direction')
+  },sign)
+  const horizontal=await page.locator('#lights,#lights>span,.landscape>*,.hero h1').evaluateAll(nodes=>
+    nodes.every(node=>{
+      const transform=getComputedStyle(node).transform
+      if(transform==='none')return true
+      const matrix=new DOMMatrix(transform)
+      matrix.m41=0
+      return matrix.isIdentity
+    }))
+  assert(horizontal,'only horizontal translation is allowed in the hero')
+  return result
+}
+
+async function checkTilt(page){
+  await page.locator('#volumes .volume').first().waitFor()
+  const tilt=gamma=>page.evaluate(async angle=>{
+    window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:30,gamma:angle}))
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  },gamma)
+  const still=()=>page.locator('#lights').evaluate(el=>!el.style.transform || new DOMMatrixReadOnly(el.style.transform).isIdentity)
+  await tilt(8)
+  await tilt(8.1)
+  assert(await still(),'initial grip and small sensor fluctuations must keep the composition still')
+  await tilt(-16)
+  const left=await horizontalOffset(page)
+  await tilt(32)
+  await horizontalOffset(page,-Math.sign(left))
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.waitForFunction(()=>!document.querySelector('#lights').style.transform)
+  await tilt(-25)
+  await tilt(25)
+  assert(await still(),'reduced motion must disable tilt')
+}
+
 async function checkHero(page){
   await page.evaluate(()=>document.fonts.ready)
   const hero=await page.locator('#home').boundingBox()
-  const move=x=>page.mouse.move(hero.x+x*hero.width,hero.y+hero.height*.4)
+  const move=(x,y=.4)=>page.mouse.move(hero.x+x*hero.width,hero.y+hero.height*y)
   const controls=()=>page.locator('#navigation,.hero .action,#theme').evaluateAll(nodes=>
     nodes.map(node=>node.getBoundingClientRect().toJSON()))
   const fixed=await controls()
@@ -126,17 +175,13 @@ async function checkHero(page){
   assert.equal(await page.locator('#lights').evaluate(el=>el.style.transform),'')
 
   await page.emulateMedia({reducedMotion:'no-preference'})
-  const offset=sign=>page.waitForFunction(direction=>{
-    const transform=getComputedStyle(document.querySelector('#lights')).transform
-    if(transform==='none')return false
-    const x=new DOMMatrixReadOnly(transform).m41
-    return Math.abs(x)>.1 && (!direction || Math.sign(x)===direction) ? Math.sign(x) : false
-  },sign)
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)))
   await move(.1)
-  const left=await (await offset(0)).jsonValue()
+  const left=await horizontalOffset(page)
   await move(.9)
-  await offset(-left)
+  const right=await horizontalOffset(page,-Math.sign(left))
+  await move(.9,.8)
+  assert.equal(await horizontalOffset(page),right,'vertical movement must not change the view')
   assert.deepEqual(await controls(),fixed,'moving scenery must not move the main links')
   await page.click('#theme')
   assert(await page.locator('html.dark').count())
@@ -298,8 +343,31 @@ try{
   assert(await guest.locator(libraryButton).evaluate(el=>el===document.activeElement))
   await guest.emulateMedia({reducedMotion:'reduce'})
 
-  const mobile=await page({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  const phoneOptions={viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'}
+  // Exercise both permission models independently of the host Chrome version.
+  const gated=await page(phoneOptions)
+  await gated.addInitScript(()=>{
+    window.tiltRequests=[]
+    Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async()=>{
+      window.tiltRequests.push(navigator.userActivation.isActive)
+      return window.tiltRequests.length===1 ? 'denied' : 'granted'
+    }})
+  })
+  await gated.goto(base)
+  await gated.locator('#tilt').waitFor()
+  assert.deepEqual(await gated.evaluate(()=>window.tiltRequests),[])
+  await gated.tap('#tilt')
+  assert.equal(await gated.getAttribute('#tilt','aria-pressed'),'false')
+  await gated.tap('#tilt')
+  assert.deepEqual(await gated.evaluate(()=>window.tiltRequests),[true,true])
+  assert.equal(await gated.getAttribute('#tilt','aria-pressed'),'true')
+  await checkTilt(gated)
+  await gated.close()
+
+  const mobile=await page(phoneOptions)
+  await mobile.addInitScript(()=>Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:undefined}))
   await mobile.goto(base)
+  await checkTilt(mobile)
   await mobile.tap(libraryButton)
   await mobile.locator('.vl-slot').first().waitFor()
   assert.equal(await mobile.locator('.vl-slot').count(),6)

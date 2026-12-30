@@ -1,9 +1,72 @@
 const clamp = value => Math.min(1,Math.max(-1,value))
 
+// Device coordinates follow the phone, even with the screen in landscape.
+function setupTilt(button,move,release){
+  const sensor=window.DeviceOrientationEvent
+  if(!window.isSecureContext || !sensor || !navigator.maxTouchPoints) return null
+  let allowed=typeof sensor.requestPermission!=='function'
+  let disabled=false,visible=false,known=false,baseline=null,rotation,last=0
+  try{disabled=localStorage.getItem('crous-tilt')==='off'}catch{}
+
+  function reset(){
+    baseline=null
+    last=0
+    release('tilt')
+  }
+  function sample(event){
+    const angle=((screen.orientation?.angle ?? window.orientation ?? 0)+360)%360
+    const value=angle===90 || angle===270 ? event.beta : event.gamma
+    if(!Number.isFinite(value)) return
+    if(baseline===null || angle!==rotation){
+      reset()
+      rotation=angle
+      baseline=value
+      known=true
+      button.hidden=false
+      return
+    }
+    // Ignore hand tremor around the starting grip. Quantize tiny sensor noise
+    // so a motionless phone does not keep redrawing the scene.
+    const sign=angle===180 || angle===270 ? -1 : 1
+    const degrees=sign*((value-baseline+540)%360-180)
+    const offset=Math.sign(degrees)*clamp(Math.max(0,Math.abs(degrees)-2)/18)
+    if(offset===last || (offset && Math.abs(offset-last)<.015)) return
+    last=offset
+    if(offset) move(offset,'tilt')
+    else release('tilt')
+  }
+  function sync(active){
+    visible=active
+    const on=allowed && !disabled
+    button.hidden=!visible || (on && !known)
+    button.setAttribute('aria-pressed',String(on))
+    window.removeEventListener('deviceorientation',sample)
+    reset()
+    if(visible && on) window.addEventListener('deviceorientation',sample,{passive:true})
+  }
+  button.onclick=async()=>{
+    if(!allowed){
+      button.disabled=true
+      try{
+        allowed=await sensor.requestPermission()==='granted'
+      }catch{
+        // A denied request still leaves horizontal touch gestures available.
+      }finally{
+        button.disabled=false
+      }
+      if(!allowed) return
+      disabled=false
+      known=true
+    }else disabled=!disabled
+    try{localStorage.setItem('crous-tilt',disabled?'off':'on')}catch{}
+    sync(visible)
+  }
+  return {sync,get active(){return baseline!==null}}
+}
+
 export function setupHero(hero) {
   const scene = hero.querySelector('.landscape')
   const lights = hero.querySelector('#lights')
-  const heading = hero.querySelector('h1')
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   const planes = [...scene.children]
   const stars = [0,1,2].map(() => lights.appendChild(document.createElement('span')))
@@ -13,8 +76,8 @@ export function setupHero(hero) {
     dot.style.cssText='left:'+Math.random()*100+'%;top:'+(50+50*Math.random())+'%;width:'+size+'px;height:'+size+'px;animation-delay:-'+Math.random()*9+'s'
   }
 
-  let view,started=false,frame=0,time=0,inside=false
-  let x=0,y=0,toX=0,toY=0,amount=0
+  let view,started=false,frame=0,time=0,source=null
+  let x=0,toX=0,amount=0,distance=1,margin=0
   let night=document.documentElement.classList.contains('dark')
   let mix=Number(night)
   const schedule=()=>{
@@ -30,80 +93,111 @@ export function setupHero(hero) {
     started=true
     // Defer GPU resources until the visitor interacts with the landscape.
     import('./valley.js').then(({valley})=>{
-      if(still.matches || !inside){started=false;return}
+      if(still.matches || !source){started=false;return}
       view=valley(scene,schedule,fallback)
       view?.load(night)
+      schedule()
     }).catch(fallback)
   }
+  function resize(){
+    const {width,height}=scene.getBoundingClientRect()
+    const style=getComputedStyle(planes[0])
+    const artWidth=height*parseFloat(style.getPropertyValue('--art-height'))/100*1962/801
+    const anchor=parseFloat(style.backgroundPositionX)/100
+    // Fallback panning uses only the existing crop; never enlarge the image.
+    margin=Math.max(0,(artWidth-width)*Math.min(anchor,1-anchor)-1)
+    distance=Math.min(1,width/1200)
+    view?.resize()
+    if(amount) schedule()
+  }
   function render(){
-    const shown=view?.draw(x,y,amount,mix)
-    const distance=Math.min(1,hero.clientWidth/1200)
-    const shift=(z)=>amount ? 'translate3d('+(-x*z*distance)+'px,'+(-y*z*.42)+'px,0)' : ''
-    lights.style.transform=shift(23)
-    stars[0].style.transform=shift(-18)
-    stars[2].style.transform=shift(23)
-    heading.style.transform=amount ? shift(6)+' perspective(1200px) rotateY('+(-x*1.6)+'deg) rotateX('+(y*1.2)+'deg)' : ''
-    // Non-WebGL devices still get a shallow camera move under the fixed controls.
-    const flat=shown||!amount ? '' : shift(10)+' scale('+(1+.036*amount)+')'
+    view?.draw(x,amount,mix)
+    const shift=px=>x && px ? 'translate3d('+(-x*px)+'px,0,0)' : ''
+    lights.style.transform=shift(15*distance)
+    stars[0].style.transform=shift(-12*distance)
+    stars[2].style.transform=shift(12*distance)
+    const flat=view===null ? shift(Math.min(margin,7*distance)) : ''
     for(const layer of planes) layer.style.transform=flat
   }
   function update(now){
     frame=0
+    // Easing starts when the texture is ready, even on a slow connection.
+    if(view!==null && !view?.ready(night) && !view?.ready(!night)) return
     const dt=time ? Math.min(60,now-time) : 16
     time=now
-    const ease=1-Math.exp(-dt/(inside ? 95 : 145))
+    const ease=1-Math.exp(-dt/(source==='pointer' ? 130 : 175))
     const approach=(v,t)=>Math.abs(t-v)<.001 ? t : v+(t-v)*ease
     x=approach(x,toX)
-    y=approach(y,toY)
-    amount=approach(amount,Number(inside))
+    const target=source ? 1 : 0
+    amount=approach(amount,target)
     if(!amount) mix=Number(night)
     const blending=view?.ready(night) && mix!==Number(night)
     if(blending) mix=night ? Math.min(1,mix+dt/900) : Math.max(0,mix-dt/900)
     render()
-    if(x!==toX || y!==toY || amount!==Number(inside) || (amount && blending)) schedule()
+    if(x!==toX || amount!==target || (amount && blending)) schedule()
     else time=0
   }
-  function leave(){
-    inside=false
-    toX=toY=0
+  function leave(input){
+    if(input!==source) return
+    source=null
+    toX=0
     if(amount) schedule()
   }
   function stop(){
-    leave()
+    source=null
     cancelAnimationFrame(frame)
-    frame=time=x=y=amount=0
+    frame=time=x=toX=amount=0
     mix=Number(night)
     render()
   }
-  function look(event){
-    if(still.matches||!event.isPrimary||document.hidden) return
-    if(event.pointerType==='touch' && event.target.closest('a,button,#radio')) return
-    const box=hero.getBoundingClientRect()
-    toX=clamp((event.clientX-box.left)*2/box.width-1)
-    toY=clamp((event.clientY-box.top)*2/box.height-1)
-    inside=true
+  function look(offset,input){
+    if(still.matches || document.hidden || lights.hidden) return
+    source=input
+    toX=clamp(offset)
     init()
     schedule()
   }
-  hero.addEventListener('pointermove',look,{passive:true})
-  hero.addEventListener('pointerleave',leave)
-  hero.addEventListener('pointercancel',leave)
-  hero.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')leave()})
-  window.addEventListener('blur',leave)
-  window.addEventListener('pagehide',stop)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
-  still.addEventListener('change',()=>{if(still.matches)stop()})
+
+  const tilt=setupTilt(hero.querySelector('#tilt'),look,leave)
+  let touchStart=null
+  hero.addEventListener('pointerdown',event=>{
+    if(event.isPrimary && event.pointerType==='touch'){
+      touchStart=event.target.closest('a,button,#radio') ? null : event.clientX
+    }
+  },{passive:true})
+  hero.addEventListener('pointermove',event=>{
+    if(!event.isPrimary) return
+    const box=hero.getBoundingClientRect()
+    if(event.pointerType==='touch'){
+      if(tilt?.active || touchStart===null) return
+      const dx=event.clientX-touchStart
+      if(Math.abs(dx)>5) look(dx*2/box.width,'pointer')
+    }else look((event.clientX-box.left)*2/box.width-1,'pointer')
+  },{passive:true})
+  const release=()=>{touchStart=null;leave('pointer')}
+  hero.addEventListener('pointerleave',release)
+  hero.addEventListener('pointercancel',release)
+  hero.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')release()})
+  window.addEventListener('blur',release)
+  function sync(){
+    const active=!still.matches && !document.hidden && !lights.hidden
+    if(!active) stop()
+    tilt?.sync(active)
+  }
+  window.addEventListener('pagehide',()=>{stop();tilt?.sync(false)})
+  window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
+  document.addEventListener('visibilitychange',sync)
+  still.addEventListener('change',sync)
   if('IntersectionObserver' in window){
     new IntersectionObserver(([entry])=>{
+      if(lights.hidden===!entry.isIntersecting) return
       lights.hidden=!entry.isIntersecting
-      if(!entry.isIntersecting) stop()
+      sync()
     }).observe(hero)
   }
-  new ResizeObserver(()=>{
-    if(!view) return
-    view.resize()
-    schedule()
-  }).observe(hero)
+  resize()
+  new ResizeObserver(resize).observe(hero)
+  sync()
   return dark=>{
     night=dark
     if(!amount) mix=Number(dark)

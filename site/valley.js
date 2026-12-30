@@ -62,26 +62,27 @@ function mesh() {
 const vertex = `#version 300 es
 layout(location=0) in vec3 surface;
 uniform vec4 frame;
-uniform vec2 eye;
-uniform vec2 cursor;
-uniform float approach;
+uniform float eye;
+uniform float cursor;
+uniform float glow;
 out vec2 uv;
 out float golden;
 float lamp(vec2 pos, float size){
   vec2 d = (uv*vec2(1962.,801.)-pos)/size;
-  vec2 h = (cursor-pos)/(size+115.);
-  return max(0.,1.-dot(h,h)) * pow(max(0.,1.-dot(d,d)),3.);
+  float h = (cursor-pos.x)/(size+115.);
+  return max(0.,1.-h*h) * pow(max(0.,1.-dot(d,d)),3.);
 }
 void main(){
   uv=surface.xy;
   float z=surface.z;
   vec2 film=(uv*frame.xy+frame.zw-.5)*vec2(2.,-2.);
-  vec2 world=film*z;
-  // A small dolly-in leaves enough image outside the viewport on all sides.
-  float lens=1.+.044*approach;
-  vec2 projected=(world-eye)*lens+eye*.63*z;
+  // Anchor the outside edges of the illustration instead of zooming in.
+  // Only the horizontal projection changes, at a constant focal length.
+  float weight=smoothstep(0.,.12,min(uv.x,1.-uv.x));
+  vec2 projected=film*z;
+  projected.x+=eye*weight*(.63*z-1.);
   gl_Position=vec4(projected, .5*z-.85, z);
-  golden=approach*(lamp(vec2(1084.,683.),84.)+lamp(vec2(1265.,570.),67.)+
+  golden=glow*(lamp(vec2(1084.,683.),84.)+lamp(vec2(1265.,570.),67.)+
     .65*lamp(vec2(1470.,326.),205.)+.75*lamp(vec2(1488.,437.),132.));
 }`
 const fragment = `#version 300 es
@@ -124,7 +125,7 @@ export function valley(scene, redraw, fail) {
   gl.enable(gl.DEPTH_TEST)
   const uniform=name=>gl.getUniformLocation(program,name)
   const frame=uniform('frame'),eye=uniform('eye'),cursor=uniform('cursor')
-  const approach=uniform('approach'),dusk=uniform('dusk')
+  const glow=uniform('glow'),dusk=uniform('dusk')
   gl.uniform1i(uniform('day'),0)
   gl.uniform1i(uniform('night'),1)
 
@@ -157,30 +158,32 @@ export function valley(scene, redraw, fail) {
 
   canvas.hidden=true
   scene.append(canvas)
-  let width,height,sx,sy,ox,oy
+  let sx,ox
   function resize(){
     const style=getComputedStyle(scene.querySelector('.day'))
-    width=scene.clientWidth
-    height=scene.clientHeight*parseFloat(style.getPropertyValue('--art-height'))/100
+    const bounds=scene.getBoundingClientRect()
+    const width=bounds.width
+    const height=bounds.height*parseFloat(style.getPropertyValue('--art-height'))/100
     const density=Math.min(devicePixelRatio||1,2,Math.sqrt(2500000/(width*height)))
     canvas.width=Math.round(width*density)
     canvas.height=Math.round(height*density)
     gl.viewport(0,0,canvas.width,canvas.height)
     const scale=Math.max(width/1962,height/801)
-    sx=1962*scale/width; sy=801*scale/height
+    sx=1962*scale/width
+    const sy=801*scale/height
     ox=(1-sx)*parseFloat(style.backgroundPositionX)/100
-    oy=(1-sy)*parseFloat(style.backgroundPositionY)/100
+    const oy=(1-sy)*parseFloat(style.backgroundPositionY)/100
     gl.uniform4f(frame,sx,sy,ox,oy)
   }
   resize()
-  function draw(x,y,amount,mix) {
+  function draw(x,amount,mix) {
     if(!amount || (mix<1 && !textures[0]) || (mix>0 && !textures[1])){
       canvas.hidden=true
       return false
     }
-    gl.uniform2f(eye,x*.051,-y*.054)
-    gl.uniform1f(approach,amount)
-    gl.uniform2f(cursor,1962*((x+1)/2-ox)/sx,801*((y+1)/2*scene.clientHeight/height-oy)/sy)
+    gl.uniform1f(eye,x*.033)
+    gl.uniform1f(glow,amount*.55)
+    gl.uniform1f(cursor,1962*((x+1)/2-ox)/sx)
     gl.uniform1f(dusk,mix)
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_SHORT,0)
