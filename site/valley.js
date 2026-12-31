@@ -176,12 +176,12 @@ export function valley(scene, redraw, fail) {
     gl.uniform4f(frame,sx,sy,ox,oy)
   }
   resize()
-  function draw(x,amount,mix) {
+  function draw(x,amount,mix,travel) {
     if(!amount || (mix<1 && !textures[0]) || (mix>0 && !textures[1])){
       canvas.hidden=true
       return false
     }
-    gl.uniform1f(eye,x*.033)
+    gl.uniform1f(eye,x*.033*travel)
     gl.uniform1f(glow,amount*.55)
     gl.uniform1f(cursor,1962*((x+1)/2-ox)/sx)
     gl.uniform1f(dusk,mix)

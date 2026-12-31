@@ -1,12 +1,11 @@
 const clamp = value => Math.min(1,Math.max(-1,value))
 
 // Device coordinates follow the phone, even with the screen in landscape.
-function setupTilt(button,move,release){
+function setupTilt(hero,move,release){
   const sensor=window.DeviceOrientationEvent
   if(!window.isSecureContext || !sensor || !navigator.maxTouchPoints) return null
   let allowed=typeof sensor.requestPermission!=='function'
-  let disabled=false,visible=false,known=false,baseline=null,rotation,last=0
-  try{disabled=localStorage.getItem('crous-tilt')==='off'}catch{}
+  let visible=false,baseline=null,rotation,last=0
 
   function reset(){
     baseline=null
@@ -21,15 +20,13 @@ function setupTilt(button,move,release){
       reset()
       rotation=angle
       baseline=value
-      known=true
-      button.hidden=false
       return
     }
     // Ignore hand tremor around the starting grip. Quantize tiny sensor noise
     // so a motionless phone does not keep redrawing the scene.
     const sign=angle===180 || angle===270 ? -1 : 1
     const degrees=sign*((value-baseline+540)%360-180)
-    const offset=Math.sign(degrees)*clamp(Math.max(0,Math.abs(degrees)-2)/18)
+    const offset=Math.sign(degrees)*clamp(Math.max(0,Math.abs(degrees)-2)/16)
     if(offset===last || (offset && Math.abs(offset-last)<.015)) return
     last=offset
     if(offset) move(offset,'tilt')
@@ -37,30 +34,23 @@ function setupTilt(button,move,release){
   }
   function sync(active){
     visible=active
-    const on=allowed && !disabled
-    button.hidden=!visible || (on && !known)
-    button.setAttribute('aria-pressed',String(on))
     window.removeEventListener('deviceorientation',sample)
     reset()
-    if(visible && on) window.addEventListener('deviceorientation',sample,{passive:true})
+    if(visible && allowed) window.addEventListener('deviceorientation',sample,{passive:true})
   }
-  button.onclick=async()=>{
-    if(!allowed){
-      button.disabled=true
-      try{
-        allowed=await sensor.requestPermission()==='granted'
-      }catch{
-        // A denied request still leaves horizontal touch gestures available.
-      }finally{
-        button.disabled=false
-      }
-      if(!allowed) return
-      disabled=false
-      known=true
-    }else disabled=!disabled
-    try{localStorage.setItem('crous-tilt',disabled?'off':'on')}catch{}
-    sync(visible)
+  async function request(event){
+    if(!visible || !event.isTrusted || event.target.closest('a,button,#radio')) return
+    // A control click must not consume the first tap on the scenery. Remove
+    // before awaiting permission so a denial or double tap cannot prompt again.
+    hero.removeEventListener('click',request)
+    try{
+      allowed=await sensor.requestPermission()==='granted'
+      if(allowed) sync(visible)
+    }catch{
+      // Touch panning remains available when the browser blocks motion data.
+    }
   }
+  if(!allowed) hero.addEventListener('click',request)
   return {sync,get active(){return baseline!==null}}
 }
 
@@ -77,7 +67,7 @@ export function setupHero(hero) {
   }
 
   let view,started=false,frame=0,time=0,source=null
-  let x=0,toX=0,amount=0,distance=1,margin=0
+  let x=0,toX=0,amount=0,distance=1,margin=0,travel=1
   let night=document.documentElement.classList.contains('dark')
   let mix=Number(night)
   const schedule=()=>{
@@ -106,12 +96,15 @@ export function setupHero(hero) {
     const anchor=parseFloat(style.backgroundPositionX)/100
     // Fallback panning uses only the existing crop; never enlarge the image.
     margin=Math.max(0,(artWidth-width)*Math.min(anchor,1-anchor)-1)
-    distance=Math.min(1,width/1200)
+    // A phone shows a narrow crop. Give it more depth, with a cap on the
+    // absolute travel on tablets and landscape screens. Keep the lens fixed.
+    travel=matchMedia('(pointer:coarse)').matches ? Math.max(1,Math.min(5,1900/width)) : 1
+    distance=Math.min(1,width/1200)*travel
     view?.resize()
     if(amount) schedule()
   }
   function render(){
-    view?.draw(x,amount,mix)
+    view?.draw(x,amount,mix,travel)
     const shift=px=>x && px ? 'translate3d('+(-x*px)+'px,0,0)' : ''
     lights.style.transform=shift(15*distance)
     stars[0].style.transform=shift(-12*distance)
@@ -158,7 +151,7 @@ export function setupHero(hero) {
     schedule()
   }
 
-  const tilt=setupTilt(hero.querySelector('#tilt'),look,leave)
+  const tilt=setupTilt(hero,look,leave)
   let touchStart=null
   hero.addEventListener('pointerdown',event=>{
     if(event.isPrimary && event.pointerType==='touch'){

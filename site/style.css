@@ -49,8 +49,6 @@ svg{width:1.28em;height:1.28em;flex-shrink:0}
 .tools{gap:8px}
 .tools a,.tools button,.down{width:42px;height:44px}
 .tools svg{width:22px;height:22px}
-#tilt[aria-pressed="true"]{color:var(--honey)}
-@media(max-width:1000px){.tools:has(#tilt:not([hidden])) :is(.git,.divider){display:none}}
 .tools .git svg{width:23px;height:23px}
 .divider{width:1px;height:19px;background:#ffffff65;margin:0 7px}
 .tools #menu,.dark #theme svg:first-child,html:not(.dark) #theme svg:nth-child(2){display:none}

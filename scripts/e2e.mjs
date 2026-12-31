@@ -186,6 +186,7 @@ async function horizontalOffset(page,sign=0){
 
 async function checkTilt(page){
   await page.locator('#volumes .volume').first().waitFor()
+  assert.equal(await page.locator('#tilt').count(),0)
   const tilt=gamma=>page.evaluate(async angle=>{
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:30,gamma:angle}))
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
@@ -196,6 +197,7 @@ async function checkTilt(page){
   assert(await still(),'initial grip and small sensor fluctuations must keep the composition still')
   await tilt(-16)
   const left=await horizontalOffset(page)
+  assert(Math.abs(left)>18,'phone parallax should be more pronounced than desktop')
   await tilt(32)
   await horizontalOffset(page,-Math.sign(left))
   await page.emulateMedia({reducedMotion:'reduce'})
@@ -248,11 +250,9 @@ async function checkPlayer(page) {
   const audio=page.locator('#radio audio')
   const title=page.locator('#song')
   assert.equal(await title.innerText(),tracks[0].title)
-  assert.equal(await audio.getAttribute('src'),null)
+  assert.equal(await audio.getAttribute('src'),'/assets/music/'+tracks[0].file+'.mp3')
   await page.click('#radio-next')
   assert.equal(await title.innerText(),tracks[1].title)
-  assert.equal(await audio.getAttribute('src'),null)
-  await page.click('#sound')
   await page.waitForFunction(()=>document.querySelector('#radio audio').currentTime>0)
   assert.equal(await audio.getAttribute('src'),'/assets/music/'+tracks[1].file+'.mp3')
   const {x,y}=await page.locator('#sound').boundingBox()
@@ -264,6 +264,9 @@ async function checkPlayer(page) {
   assert.equal(await audio.getAttribute('src'),'/assets/music/'+tracks[0].file+'.mp3')
   await page.waitForFunction(()=>document.querySelector('#radio audio').currentTime>0)
   await page.click('#sound')
+  await page.click('#home h1')
+  assert(await audio.evaluate(el=>el.paused),'later clicks should respect a manual pause')
+  await page.focus('#sound')
   await page.keyboard.press('ArrowLeft')
   assert.equal(await title.innerText(),tracks[1].title)
   assert(await audio.evaluate(el=>el.paused))
@@ -421,27 +424,43 @@ try{
 
   const phoneOptions={viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'}
   // Exercise both permission models independently of the host Chrome version.
-  const gated=await page(phoneOptions)
-  await gated.addInitScript(()=>{
-    window.tiltRequests=[]
-    Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async()=>{
-      window.tiltRequests.push(navigator.userActivation.isActive)
-      return window.tiltRequests.length===1 ? 'denied' : 'granted'
-    }})
-  })
-  await gated.goto(base)
-  await gated.locator('#tilt').waitFor()
-  assert.deepEqual(await gated.evaluate(()=>window.tiltRequests),[])
-  await gated.tap('#tilt')
-  assert.equal(await gated.getAttribute('#tilt','aria-pressed'),'false')
-  await gated.tap('#tilt')
-  assert.deepEqual(await gated.evaluate(()=>window.tiltRequests),[true,true])
-  assert.equal(await gated.getAttribute('#tilt','aria-pressed'),'true')
-  await checkTilt(gated)
-  await gated.close()
+  for(const permission of ['granted','denied']){
+    const gated=await page(phoneOptions)
+    await gated.addInitScript(permission=>{
+      window.tiltRequests=[]
+      Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async()=>{
+        window.tiltRequests.push(navigator.userActivation.isActive)
+        return permission
+      }})
+      const play=HTMLMediaElement.prototype.play
+      window.playAttempts=0
+      HTMLMediaElement.prototype.play=function(){
+        if(++window.playAttempts===1)return Promise.reject(new DOMException('Gesture required','NotAllowedError'))
+        return play.call(this)
+      }
+    },permission)
+    await gated.goto(base)
+    await gated.locator('#radio:visible').waitFor()
+    assert.equal(await gated.evaluate(()=>window.playAttempts),1)
+    assert.equal(await gated.innerText('#song'),tracks[0].title)
+    if(permission==='denied')await gated.tap('#theme')
+    assert.deepEqual(await gated.evaluate(()=>window.tiltRequests),[])
+    await gated.touchscreen.tap(114,204)
+    await gated.waitForFunction(()=>document.querySelector('#radio audio').currentTime>0)
+    await gated.tap('#sound')
+    await gated.touchscreen.tap(114,204)
+    assert.deepEqual(await gated.evaluate(()=>window.tiltRequests),[true])
+    assert.equal(await gated.evaluate(()=>window.playAttempts),2)
+    assert(await gated.locator('audio').evaluate(el=>el.paused))
+    if(permission==='granted')await checkTilt(gated)
+    await gated.close()
+  }
 
   const mobile=await page(phoneOptions)
-  await mobile.addInitScript(()=>Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:undefined}))
+  await mobile.addInitScript(()=>{
+    localStorage.setItem('crous-tilt','off')
+    Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:undefined})
+  })
   await mobile.goto(base)
   await checkTilt(mobile)
   await mobile.tap(libraryButton)

@@ -22,7 +22,7 @@ export function setupRadio(radio, music = defaultMusic) {
     bar.style.animationDelay = -i * .27 + 's'
   }
 
-  let index = 0, attempt = 0
+  let index = 0, attempt = 0, waitingForGesture = false
   function state() {
     const playing = !audio.paused && !audio.error
     button.setAttribute('aria-pressed', String(playing))
@@ -41,18 +41,39 @@ export function setupRadio(radio, music = defaultMusic) {
     name.textContent = '暂时无法播放'
     state()
   }
-  async function play() {
+  function stopWaiting() {
+    waitingForGesture = false
+    document.removeEventListener('click', resumeOnGesture, true)
+    document.removeEventListener('keydown', resumeOnGesture, true)
+  }
+  function resumeOnGesture(event) {
+    // The player handles its own clicks, swipes and key presses exactly once.
+    if (!event.isTrusted || radio.contains(event.target)) return
+    if (event.type === 'keydown' && (event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
+        !['Enter',' '].includes(event.key))) return
+    play()
+  }
+  async function play(onEntry = false) {
+    stopWaiting()
     const id = ++attempt
     name.textContent = tracks[index].title
-    // Set the source only on a playback request, never on page load or silent swipes.
     if (!audio.hasAttribute('src') || audio.error) audio.src = tracks[index].url
     try {
       await audio.play()
     } catch (error) {
-      if (id === attempt && error.name !== 'AbortError') failed()
+      if (id !== attempt || error.name === 'AbortError') return
+      if (error.name !== 'NotAllowedError') return failed()
+      state()
+      if (onEntry) {
+        // Retry synchronously on the first real interaction, before a hero
+        // tap can open a system permission prompt.
+        waitingForGesture = true
+        document.addEventListener('click', resumeOnGesture, true)
+        document.addEventListener('keydown', resumeOnGesture, true)
+      }
     }
   }
-  function change(direction, resume = !audio.paused) {
+  function change(direction, resume = waitingForGesture || !audio.paused) {
     if (tracks.length < 2) return
     attempt++
     index = (index + direction + tracks.length) % tracks.length
@@ -68,10 +89,16 @@ export function setupRadio(radio, music = defaultMusic) {
     }
     if (resume) play()
   }
-  audio.onplay = audio.onpause = state
+  audio.onplay = () => { stopWaiting(); state() }
+  audio.onpause = state
   audio.onerror = () => { if (audio.error && audio.hasAttribute('src')) failed() }
   audio.onended = () => change(1, true)
-  button.onclick = () => audio.paused || audio.error ? play() : audio.pause()
+  button.onclick = () => {
+    if (audio.paused || audio.error) return play()
+    attempt++
+    stopWaiting()
+    audio.pause()
+  }
   next.onclick = () => change(1)
   radio.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -111,4 +138,5 @@ export function setupRadio(radio, music = defaultMusic) {
   }, true)
   display()
   radio.hidden = false
+  play(true)
 }
