@@ -322,7 +322,7 @@ video.portrait{width:auto;height:100%;aspect-ratio:9/16}
  .foot{padding:32px 0;display:grid;grid-template-columns:1fr auto;column-gap:10px;row-gap:13px;width:87%}
  .credit{grid-column:1;gap:9px}.credit img{width:30px}.credit b{font-size:15px}
  .credit small{font-size:11px}.to-top{grid-column:2;grid-row:1;padding:8px}
- .foot a:not(.to-top){margin-left:39px}
+ .foot a:not(.to-top){grid-column:1/-1;margin-left:39px}
  .modal-bar,.art-note,.film-controls{width:90%;gap:12px}
  .modal-bar{font-size:15px;min-height:64px}
  .close{width:40px;height:40px}

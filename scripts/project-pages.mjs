@@ -37,7 +37,7 @@ const pages={
   ysmpro:{
     tone:'#f0bcd5',shade:'#3b1b32',line:'把每句台词，送到话筒前。',
     demo:'按角色提取台词',note:'用原创片段模拟选角和提取。示例不会访问你的真实剧本。',
-    points:[['从剧本开始','在获准使用的剧本页面扫描文本，识别配音角色。'],['只留自己的词','用可移动、可收起的面板选择角色，核对台词，再发送到 Windows 桌面端。'],['安装前留意','分发包附有辅助脚本与第三方浏览器扩展。请核对来源和权限，优先通过官方渠道安装扩展。']],
+    points:[['从剧本开始','在获准使用的剧本页面扫描文本，识别配音角色。'],['只留自己的词','用可移动、可收起的面板选择角色，核对台词，再发送到 Windows 桌面端。'],['安装前留意','剧本输送机需要用户脚本与浏览器扩展。请从官方扩展商店安装 Tampermonkey，导入脚本前先核对来源和权限。']],
     widget:`<div class="choices" id="roles"><button aria-pressed="true">全部</button><button aria-pressed="false">小满</button><button aria-pressed="false">阿川</button></div><div class="lines"><p><b>小满</b>山那边的灯，亮了。</p><p><b>阿川</b>那是回家的路。</p><p><b>小满</b>等等我，带上这本书。</p></div>`
   },
   crousimg:{
@@ -78,14 +78,34 @@ function poster(p){
   const n=app?p.art-7:p.art
   return `<div class="still" style="--src:url('/assets/${app?'apps':'works'}.webp');--sy:${app?'202':'302'}%;--hx:${(n%2)*100}%;--hy:${Math.floor(n/2)*(app?100:50)}%" aria-hidden="true"></div>`
 }
-function render(p,i,local){
+const external='target="_blank" rel="noopener noreferrer"'
+const downloadIcon=`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`
+
+function actions(p,file){
+  const repo=p.repo && 'https://github.com/CrimeCarnival/'+p.repo
+  const web=p.group==='web'
+  const sfx=p.slug==='sfxhome'
+  const film=p.slug==='ipcontrol'
+  const target=file ? `href="${file.url}" ${file.url.startsWith('/')?'download':external}` : 'hidden'
+  const info=file && [web?'离线版 ZIP':sfx?'Windows x64':'Windows',file.version,file.size].filter(Boolean).join(' · ')
+  return `<div class="actions">
+    ${p.url?`<a class="button" href="${p.url}" ${p.url.startsWith('/')?'':external}>${p.action} ↗</a>`:''}
+    ${p.group==='story'?'':`<a id="download" class="button${web?' outline':''}" ${web?'':'data-configurable'} ${target}>${downloadIcon}下载软件${sfx?' · Windows':''}</a>`}
+    ${sfx?`<a class="button outline" href="${repo}/releases/download/mac-v0.3.2/SFXhome-macOS-0.3.2-universal.zip" aria-label="下载软件 · macOS v0.3.2" ${external}>${downloadIcon}macOS<span class="version">· v0.3.2</span></a>`:''}
+    <div class="links">
+      <a class="${p.url||file?'jump':'button'}" id="try" href="#demo">${film?'观看宣传片':'体验示例'} ↓</a>
+      ${repo?`<a class="repo" href="${repo}" ${external}>GitHub 源码 <span aria-hidden="true">↗</span></a>`:''}
+    </div>
+  </div>
+  ${file?`<details id="checksum"><summary>${info} · SHA-256</summary><code>${file.sha256}</code></details>`:''}
+  ${!file&&p.group==='desktop'?`<div id="availability">暂未提供安装包${film?` · <a href="${repo}/archive/refs/heads/main.zip" ${external}>下载源码（需自行编译）</a>`:''}</div>`:''}`
+}
+
+function render(p,i,file){
   const {tone,shade,line,demo,note,points,widget}=pages[p.slug]
   const film=p.slug==='ipcontrol'
   const next=projects[(i+1)%projects.length]
-  const external='target="_blank" rel="noopener noreferrer"'
   const title=p.name+' · '+p.title+' ｜ 绘可小屋'
-  const action=p.url ? `<a class="button" href="${p.url}" ${p.url.startsWith('/')?'':external}>${p.action} ↗</a>`:
-    `<a id="download" class="button" ${local?'href="'+local.url+'" download':'hidden'}>下载 · ${local?.size||''} ↓</a>`
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -114,10 +134,7 @@ function render(p,i,local){
         <h1>${p.name}</h1>
         <h2>${p.title}</h2>
         <p>${p.desc}</p>
-        <div class="actions">${action}
-          <a class="${!p.url&&!local?'button':'jump'}" id="try" href="#demo">${film?'观看宣传片':'体验示例'} ↓</a>
-        </div>
-        ${local?`<details id="checksum"><summary>文件校验值 · SHA-256</summary><code>${local.sha256}</code></details>`:''}
+        ${actions(p,file)}
       </div>
       ${film?`<a href="#demo" class="poster" aria-label="观看 IPControl 宣传片"><img src="/assets/ipcontrol.jpg" alt="一套键鼠，两台电脑"><span>▶　00:32</span></a>`:poster(p)}
     </section>
@@ -130,7 +147,6 @@ function render(p,i,local){
     <section class="features">
       <h2>${line}</h2>
       <div>${points.map(([label,body],n)=>`<article><small>0${n+1}</small><h3>${label}</h3><p>${body}</p></article>`).join('')}</div>
-      ${p.repo?`<a class="repo" href="https://github.com/CrimeCarnival/${p.repo}" ${external}>在 GitHub 查看原项目 ↗</a>`:''}
     </section>
   </main>
   <footer><a href="/#projects">←　全部项目</a><a href="${next.detail}">下一个　${next.title} →</a></footer>

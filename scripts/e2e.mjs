@@ -6,10 +6,11 @@ import {localStore} from '../backend/local-store.mjs'
 import {projects} from '../site/projects.js'
 import {samples} from '../site/samples.js'
 import {tracks} from '../site/tracks.js'
-import {mkdtemp,rm,readFile,stat} from 'node:fs/promises'
-import {join} from 'node:path'
+import {mkdtemp,rm,readFile,stat,mkdir,writeFile} from 'node:fs/promises'
+import {join,dirname} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {tmpdir} from 'node:os'
-import {randomBytes} from 'node:crypto'
+import {randomBytes,createHash} from 'node:crypto'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import JSZip from 'jszip'
@@ -25,6 +26,46 @@ const installers={
   sfxhome:'SFXhome-v1.2.0-20260714-Setup.exe',
   'league-cooldown':'LeagueCooldown-v2.2.zip',
   ysmpro:'YSMpro.zip'
+}
+const published={
+  sfxhome:'https://github.com/CrimeCarnival/SFXhome/releases/download/win-v1.2.0/'+installers.sfxhome,
+  ysmpro:'https://github.com/CrimeCarnival/YSMpro/releases/download/v2.3/YSMpro_v2.3.zip'
+}
+
+async function checkOfflineTool(page,slug){
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.click('#download')])
+  const bytes=await readFile(await saved.path())
+  assert.equal(await page.textContent('#checksum code'),createHash('sha256').update(bytes).digest('hex'))
+  const zip=await JSZip.loadAsync(bytes,{checkCRC32:true})
+  const folder=join(dir,slug)
+  for(const file of Object.values(zip.files)){
+    if(file.dir)continue
+    const dest=join(folder,file.name)
+    await mkdir(dirname(dest),{recursive:true})
+    await writeFile(dest,await file.async('nodebuffer'))
+  }
+  const offline=await browser.newPage({offline:true})
+  const errors=[]
+  offline.on('pageerror',error=>errors.push(error.message))
+  offline.on('requestfailed',request=>errors.push(request.url().slice(0,120)))
+  await offline.goto(pathToFileURL(join(folder,'index.html')).href)
+  if(slug==='huaben'){
+    await offline.click('#example')
+    await offline.click('#auto')
+    assert.match(await offline.innerText('#output'),/小满/)
+  }else if(slug==='songdown'){
+    assert(await offline.evaluate(()=>document.querySelector('#wave').width>0 && typeof document.querySelector('#choose').onclick==='function'))
+  }else if(slug==='crousimg'){
+    await offline.waitForSelector('#presets button')
+    assert(await offline.evaluate(()=>typeof JSZip==='function'))
+  }else if(slug==='library'){
+    assert.equal(await offline.evaluate(async()=>{
+      const pdf=await loadPdf(new Uint8Array(new window.jspdf.jsPDF().output('arraybuffer')))
+      return pdf.numPages
+    }),1)
+  }
+  assert.deepEqual(errors,[])
+  await offline.close()
 }
 // File names are deliberately unrelated to the titles in the books.
 const pdfInfo={title:'Paper Lanterns',author:'Cabin Press'}
@@ -229,7 +270,7 @@ try{
   app.listen(0,'127.0.0.1')
   await once(app,'listening')
   const base='http://127.0.0.1:'+app.address().port
-  browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'})
+  browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',chromiumSandbox:true})
   const failures=[]
   const csp=[...(await readFile('netlify.toml','utf8')).matchAll(/Content-Security-Policy = "([^"]+)"/g)]
   async function page(options={}){
@@ -259,6 +300,7 @@ try{
   assert.equal(await guest.locator('.hero .place').count(),0)
   assert.match(await guest.locator('#clock').innerText(),/^\d{2}:\d{2}$/)
   assert.equal(await guest.locator('.work').count(),11)
+  assert.equal(await guest.locator('#works a[href*="github.com"]').count(),0)
   assert.doesNotMatch(await guest.locator('#projects').innerHTML(),/图床|imgbed|image[- ]?bed/i)
   for(const [group,count] of Object.entries({desktop:5,web:4,story:2,all:11})){
     const button=guest.locator('[data-group="'+group+'"]')
@@ -282,6 +324,15 @@ try{
       assert.equal(await guest.locator('button[data-pv]').count(),3)
     }else assert.equal(await guest.locator('h1').innerText(),p.name)
     if(p.url) assert.equal(await guest.getAttribute('.actions .button','href'),p.url)
+    const source=p.slug==='fengsha'?'Huaben1.6/tree/main/site/fengsha':p.repo
+    const repo=guest.locator('a.repo')
+    if(source){
+      assert.equal(await repo.getAttribute('href'),'https://github.com/CrimeCarnival/'+source)
+      assert.equal(await repo.getAttribute('target'),'_blank')
+      assert.match(await repo.getAttribute('rel'),/noopener/)
+      assert(await repo.isVisible())
+    }else assert.equal(await repo.count(),0)
+    if(p.slug==='sfxhome')assert(await guest.locator('a[href*="/mac-v0.3.2/"]').isVisible())
     if(p.slug==='ipcontrol'){
       await guest.locator('#watch[href]').waitFor()
       assert.equal(await guest.getAttribute('#watch','href'),'https://www.bilibili.com/video/BV1Jc2uz4Eiw/')
@@ -303,7 +354,12 @@ try{
       if(error.code!=='ENOENT') throw error
     })
     const download=guest.locator('#download')
-    assert.equal(await download.isVisible(),Boolean(bundle),p.slug+' local download')
+    const available=Boolean(bundle||published[p.slug]||p.group==='web')
+    assert.equal(await download.isVisible(),available,p.slug+' software download')
+    if(available)assert.match(await download.textContent(),/下载软件/)
+    if(p.group==='web')await checkOfflineTool(guest,p.slug)
+    else if(!bundle&&published[p.slug])assert.equal(await download.getAttribute('href'),published[p.slug])
+    else if(!available&&p.group==='desktop')assert(await guest.locator('#availability').isVisible())
     if(bundle){
       const href=await download.getAttribute('href')
       assert.equal(href,'/downloads/'+name)
@@ -402,10 +458,17 @@ try{
   await checkMusic(admin,guest,base,checkWidths)
   await admin.click('[data-nav=settings]')
   await admin.fill('[name=ipControlUrl]',ipControlUrl)
+  await admin.fill('[name=sfxhome]','https://example.org/sound.exe')
   await admin.fill('[name=bilibili]',promo)
   await admin.uncheck('[name=showSamples]')
   await admin.click('#preferences button[type=submit]')
   await admin.getByText('设置已保存',{exact:true}).waitFor()
+  await guest.goto(base+'/work/sfxhome/')
+  await guest.locator('#download[href="https://example.org/sound.exe"]').waitFor()
+  assert(await guest.locator('#checksum').isHidden())
+  assert.equal(await guest.getAttribute('#download','download'),null)
+  assert(await guest.locator('a[href*="/mac-v0.3.2/"]').isVisible())
+  await guest.goto(base)
   await admin.click('[data-nav=books]')
   async function add(name,buffer,mimeType,metadata){
     await admin.click('#add')
@@ -451,7 +514,8 @@ try{
   await guest.locator('.vl-room').waitFor({state:'detached'})
   await guest.click('.work-6 .launch')
   await guest.waitForURL(base+'/work/ipcontrol/')
-  await guest.locator('#download[href]').waitFor()
+  await guest.locator('#download[href="'+ipControlUrl+'"]').waitFor()
+  assert(await guest.locator('#availability').isHidden())
   assert.equal(await guest.getAttribute('#download','href'),ipControlUrl)
   await guest.locator('#watch[href]').waitFor()
   assert.equal((await guest.getAttribute('#watch','href')).replace(/\/$/,''),'https://www.bilibili.com/video/'+promo)

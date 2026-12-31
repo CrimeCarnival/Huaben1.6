@@ -9,22 +9,40 @@ import JSZip from 'jszip'
 
 // Keep all installers out of Git. Only exact, reviewed releases can enter the
 // public directory. A source checkout with no optional binaries still builds.
-const releases = [
-  ['sfxhome', 'SFXhome-v1.2.0-20260714-Setup.exe', 232734693, '050a177348c60fe8c92143cd2d041912ab90e455d5be0139387406c509d92523'],
-  ['league-cooldown', 'LeagueCooldown-v2.2.zip', 82379661, '736c4ae0aeb0f88c5a97393c85875f7be7ae6a207dd664c59be76c5732828219'],
-  ['ysmpro', 'YSMpro.zip', 91693191, '22f2d3edcd18a093ac0689df2fbf8efa01ff2003d4c0daadbf7785815e4df876']
-]
+const windows = {
+  id: 'sfxhome', name: 'SFXhome-v1.2.0-20260714-Setup.exe', version: 'v1.2.0',
+  bytes: 232734693, sha256: '050a177348c60fe8c92143cd2d041912ab90e455d5be0139387406c509d92523'
+}
+const releases = [windows, {
+  id: 'league-cooldown', name: 'LeagueCooldown-v2.2.zip',
+  bytes: 82379661, sha256: '736c4ae0aeb0f88c5a97393c85875f7be7ae6a207dd664c59be76c5732828219'
+}, {
+  id: 'ysmpro', name: 'YSMpro.zip', version: 'v2.1',
+  bytes: 91693191, sha256: '22f2d3edcd18a093ac0689df2fbf8efa01ff2003d4c0daadbf7785815e4df876'
+}]
+
+// Pin the release and checksum together. A Git checkout has no local installers.
+const github = 'https://github.com/CrimeCarnival/'
+function release(url, { version, bytes, sha256 }) {
+  return { url, version, size: Number((bytes / 1048576).toFixed(1)) + ' MiB', sha256 }
+}
+const published = {
+  sfxhome: release(github + 'SFXhome/releases/download/win-' + windows.version + '/' + windows.name, windows),
+  ysmpro: release(github + 'YSMpro/releases/download/v2.3/YSMpro_v2.3.zip', {
+    version: 'v2.3', bytes: 94497429, sha256: 'ffaa1336e1b86effc4d94e1800a126375b2cd674729b09cd5b30644ecf488e84'
+  })
+}
 
 async function available() {
   const list = []
-  for (const [id, name, bytes, sha256] of releases) {
-    const path = 'installers/' + name
+  for (const item of releases) {
+    const path = 'installers/' + item.name
     const file = await lstat(path).catch(error => {
       if (error.code !== 'ENOENT') throw error
     })
     if (!file) continue
-    if (!file.isFile() || file.size !== bytes) throw Error('分发文件类型或大小不符 ' + name)
-    list.push({ id, name, path, bytes, sha256 })
+    if (!file.isFile() || file.size !== item.bytes) throw Error('分发文件类型或大小不符 ' + item.name)
+    list.push({ ...item, path })
   }
   return list
 }
@@ -51,13 +69,12 @@ async function save(stream, target) {
 
 export async function prepareInstallers() {
   const items = await available()
-  const downloads = {}
+  const downloads = { ...published }
   if (items.length) await mkdir('dist/downloads', { recursive: true })
   for (const item of items) {
     const url = '/downloads/' + item.name
-    const size = Number((item.bytes / 1048576).toFixed(1)) + ' MiB'
     await save(verified(item), 'dist' + url)
-    downloads[item.id] = { url, size, sha256: item.sha256 }
+    downloads[item.id] = release(url, item)
   }
   return downloads
 }

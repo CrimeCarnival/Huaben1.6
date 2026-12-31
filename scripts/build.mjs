@@ -1,4 +1,5 @@
 import {prepareInstallers} from './installers.mjs'
+import {prepareWebDownloads} from './web-downloads.mjs'
 import {buildProjectPages} from './project-pages.mjs'
 import {build} from 'esbuild'
 import {cp,mkdir,writeFile,rm,readdir} from 'node:fs/promises'
@@ -24,13 +25,14 @@ const vendor=[
 ]
 for(const file of vendor)await copy('node_modules/'+file,'vendor/'+basename(file))
 for(const part of ['webfonts','css/all.min.css'])await copy('node_modules/@fortawesome/fontawesome-free/'+part,'vendor/fontawesome/'+part)
+await copy('node_modules/@fortawesome/fontawesome-free/svgs/brands/github.svg','assets/github.svg')
 for(const name of ['@fontsource/ma-shan-zheng','@fontsource/noto-serif-sc','@fortawesome/fontawesome-free','jszip','jspdf','epubjs','marked','dompurify','tailwindcss','pdfjs-dist','lucide','parse5','page-flip']){
   const path='node_modules/'+name
   for(const filename of await readdir(path)){
     if(/^licen[sc]e/i.test(filename))await copy(path+'/'+filename,'licenses/'+basename(name)+'-'+filename+'.txt')
   }
 }
-const work=await buildProjectPages(await prepareInstallers())
+const work=await buildProjectPages({...await prepareInstallers(),...await prepareWebDownloads()})
 const pages=[...work,'/','/library','/projects/image/','/projects/script/','/projects/audio/']
 await writeFile('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+pages.map(path=>'  <url><loc>https://crous.top'+path+'</loc></url>').join('\n')+'\n</urlset>\n')
 

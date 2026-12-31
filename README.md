@@ -36,20 +36,26 @@
 | HuaBen | 根据原有画本着色器整理。独立页面 `/projects/script/` 支持角色识别、合并、手动标色和富文本复制 |
 | SongDown | `/projects/audio/` 是本地轻量版，支持浏览器能解码的未加密音频转 PCM WAV 与试听。没有打包桌面客户端或原服务器环境 |
 | 《未读》 | 直接打开现有的公开试玩页面，素材与代码保持独立 |
-| IPControl | `/work/ipcontrol/` 默认播放本站 1080p60 视频，支持章节跳转和 B 站备用片源。下载链接待填 |
-| SFXhome | `/work/sfxhome/` 可试听三段合成音效和查看波形。Windows x64 1.2.0 |
+| IPControl | `/work/ipcontrol/` 默认播放本站 1080p60 视频，支持章节跳转和 B 站备用片源。可下载源码自行编译 |
+| SFXhome | `/work/sfxhome/` 可试听三段合成音效和查看波形。Windows x64 1.2.0 和 macOS 通用版 0.3.2 |
 | RemoteControl | `/work/remote-control/` 提供网页触控板模拟区。局域网原型，未附客户端 |
 | LOL 冷却助手 | `/work/league-cooldown/` 可调整急速并换算冷却时间。Windows 分发版 2.2 |
-| YSMpro | `/work/ysmpro/` 按配音角色提取示例台词。Windows x64 2.1 |
+| YSMpro | `/work/ysmpro/` 按配音角色提取示例台词。GitHub 发行版为 Windows x64 2.3，本地旧分发包为 2.1 |
+| 涓滴成海 · 风沙纪元 | `/work/fengsha/` 的原画与预告官网，页脚指向本站对应的网页源码目录 |
 
 每款产品都有独立的 `/work/` 页面。图床仅在管理后台使用。IPControl 默认使用本站视频，手动切换或本站视频加载失败时才加载 [B 站播放器](https://www.bilibili.com/video/BV1Jc2uz4Eiw/)。设置里填写其他 BV 号可以替换备用片源，清空时恢复默认。
 
-### 分发安装包
+### 源码与下载
+
+项目详情页在介绍区提供 GitHub 源码入口。仓库名维护在 `site/projects.js`，仅填写确认公开且对应的项目。RemoteControl 和 LOL 冷却助手没有对应仓库。公开可读的源码按各仓库许可使用。
+
+构建时，`scripts/web-downloads.mjs` 将四款网页工具分别打成离线 ZIP，包含运行所需的本地资源、依赖与许可。完整解压后用新版 Chrome 或 Edge 打开 `index.html`。离线书库和线上书库的浏览器数据互相独立。请保留原书与笔记备份。
 
 源码包和 `release/独立分发包.zip` 分开交付。后者包含三个原件和 SHA-256 清单。安装包未运行。LOL 客户端内部分说明仍写着 2.1，YSMpro 附带第三方浏览器扩展。公开分发前请核对版本说明、第三方许可、联系方式及安装安全。
 
 - 在本机使用时，将分发包解压到项目根目录，保留 `installers/`，再构建。构建会核对允许的文件名、大小和 SHA-256，只复制匹配的原件到 `dist/downloads/`。未提供文件时跳过对应下载。
-- Git 部署时，安装包不进入源码仓库。将允许公开的原件放到单独的下载服务（如 GitHub Releases），在「后台 → 小屋设置 → 项目下载」填入 HTTPS 地址。保存后该项目优先使用外链，不显示本站文件的校验值。清空链接会恢复当次构建已附带的下载，没有随站文件时入口隐藏。
+- Git 部署时，安装包不进入源码仓库。SFXhome 和 YSMpro 默认使用已发布的 GitHub Releases。LOL 冷却助手仅保留本地包，不上传。IPControl 和 RemoteControl 尚无安装包。
+- 在「后台 → 小屋设置 → 项目下载」填写 HTTPS 地址可以覆盖默认下载，并隐藏旧包的校验值。清空后依次使用随站安装包、预设的 GitHub 发行版。两者都没有时会提示暂无安装包。SFXhome 的后台链接只更换 Windows 版本，macOS 由详情页单独提供。
 - 升级版本时，同步修改 `scripts/installers.mjs`、`site/projects.js` 和 `scripts/e2e.mjs` 中的版本资料，确认链接对应同一版本。运行 `node scripts/installers.mjs` 重新打包分发附件。
 
 ## 本机运行和测试

@@ -11,13 +11,13 @@ function choose(selector,update){
 }
 
 async function publishing(){
-  const link=$('#download')
+  const link=$('#download[data-configurable]')
   if(!link)return
   let settings={}
   try{
     const res=await fetch('/api/content',{cache:'no-store',signal:AbortSignal.timeout(5000)})
     if(res.ok)settings=await res.json()
-  }catch{ /* Standalone preview uses only the packaged releases. */ }
+  }catch{ /* Keep the static download and video defaults when offline. */ }
   const {projectLinks={},ipControlUrl}=settings
   const download=slug==='ipcontrol'?ipControlUrl:projectLinks[slug]
   if(/^https:\/\//.test(download)){
@@ -25,10 +25,10 @@ async function publishing(){
     link.removeAttribute('download')
     link.target='_blank'
     link.rel='noopener noreferrer'
-    link.textContent='前往下载 ↗'
     link.hidden=false
     $('#try').className='jump'
-    if($('#checksum'))$('#checksum').hidden=true
+    const info=$('#checksum, #availability')
+    if(info)info.hidden=true
   }
   if(slug==='ipcontrol')film(projectLinks.bilibili||defaultBvid)
 }
