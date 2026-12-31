@@ -258,9 +258,9 @@ try{
   assert.equal(await guest.locator('#about p').innerText(),'我是绘可，开了一家影像馆。日常拍照、做设计，也喜欢把工作里重复的小事做成趁手的工具。')
   assert.equal(await guest.locator('.hero .place').count(),0)
   assert.match(await guest.locator('#clock').innerText(),/^\d{2}:\d{2}$/)
-  assert.equal(await guest.locator('.work').count(),10)
+  assert.equal(await guest.locator('.work').count(),11)
   assert.doesNotMatch(await guest.locator('#projects').innerHTML(),/图床|imgbed|image[- ]?bed/i)
-  for(const [group,count] of Object.entries({desktop:5,web:4,story:1,all:10})){
+  for(const [group,count] of Object.entries({desktop:5,web:4,story:2,all:11})){
     const button=guest.locator('[data-group="'+group+'"]')
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
@@ -276,7 +276,11 @@ try{
     else assert.equal(await card.locator('a').count(),1)
     await card.locator('.launch').click()
     await guest.waitForURL(base+p.detail)
-    assert.equal(await guest.locator('h1').innerText(),p.name)
+    if(p.slug==='fengsha'){
+      assert.match(await guest.title(),/涓滴成海.*风沙纪元/)
+      assert.equal(await guest.locator('h1 img').getAttribute('alt'),p.title+' · '+p.name)
+      assert.equal(await guest.locator('button[data-pv]').count(),3)
+    }else assert.equal(await guest.locator('h1').innerText(),p.name)
     if(p.url) assert.equal(await guest.getAttribute('.actions .button','href'),p.url)
     if(p.slug==='ipcontrol'){
       await guest.locator('#watch[href]').waitFor()

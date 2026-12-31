@@ -241,8 +241,25 @@ async function openBook(book){
     body.append(retry)
   }
 }
+function fengshaCard(p){
+  const card=el('article','work work-fengsha')
+  const art=picture(p.detail+'assets/art-04.webp','')
+  art.className='fengsha-scene'
+  const copy=el('div','fengsha-copy')
+  const title=el('h3')
+  const label=p.title+' · '+p.name
+  title.append(picture(p.detail+'assets/title.png',label,()=>{title.textContent=label}))
+  const action=el('div','fengsha-action')
+  const launch=urlButton('进入官网',p.detail,'launch')
+  launch.setAttribute('aria-label','进入《'+label+'》官网')
+  action.append(launch,el('span','',p.platform))
+  copy.append(title,el('p','',p.desc),action)
+  card.append(art,copy)
+  return card
+}
 function renderWorks(group='all'){
   $('#works').replaceChildren(...projects.filter(p=>group==='all'||group===p.group).map(p=>{
+    if(p.slug==='fengsha') return fengshaCard(p)
     const card=el('article','work work-'+p.art)
     const picture=photo(p.art)
     const content=el('div','work-info')
@@ -330,7 +347,7 @@ function search(type){
     results.replaceChildren()
     for(const [key,list] of Object.entries({books,projects,posts})){
       if(type!=='all'&&key!==type) continue
-      const matched=list.filter(v=>[v.title,v.author,v.category,v.content,v.name,v.desc,v.description].join(' ').toLowerCase().includes(q))
+      const matched=list.filter(v=>[v.title,v.author,v.category,v.content,v.name,v.desc,v.description,v.keywords].join(' ').toLowerCase().includes(q))
       if(!matched.length) continue
       results.append(el('h3','',groups[key]+' · '+matched.length))
       for(const v of matched){

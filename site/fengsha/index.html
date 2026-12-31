@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#191d19">
+<title>涓滴成海 · 风沙纪元｜官方网站</title>
+<meta name="description" content="陆师傅要拍一棵老泡桐，却在地图上标出了摄影师的位置。跟随许照走进涓滴城，翻看游戏原画，观看动画《涓滴成海》第一集《风痕》预告。">
+<meta property="og:title" content="涓滴成海 · 风沙纪元">
+<meta property="og:description" content="树的正南边，三十步。跟许照走进涓滴城，观看动画第一集《风痕》预告。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://crous.top/work/fengsha/assets/art-04.webp">
+<link rel="canonical" href="https://crous.top/work/fengsha/">
+<link rel="icon" href="viewfinder.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="assets/art-04.webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/title.png" fetchpriority="high">
+<link href="site.css" rel="stylesheet">
+<script defer src="site.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="arrow" viewBox="0 0 32 24"><path d="M1 12h28M20 4l10 8-10 8"/></symbol>
+  <symbol id="close" viewBox="0 0 32 32"><path d="M6.5 6.5l19 19m-19 0 19-19"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 3.6a1 1 0 0 1 1.5-.85l14 8.4a1 1 0 0 1 0 1.7l-14 8.4A1 1 0 0 1 6 20.4z" stroke="none" fill="currentColor"/></symbol>
+  <symbol id="expand" viewBox="0 0 30 30"><path d="M4 12V4h8m6 0h8v8m0 6v8h-8m-6 0H4v-8M11 15h8m-4-4v8"/></symbol>
+  <symbol id="reg" viewBox="0 0 48 24"><path d="M0 12h12m24 0h12M24 1v22m-8-11a8 8 0 1 0 16 0 8 8 0 0 0-16 0"/><circle cx="24" cy="12" r="1.8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="rosette" viewBox="0 0 72 72"><path d="M36 2c0 19 15 34 34 34C51 36 36 51 36 70 36 51 21 36 2 36 21 36 36 21 36 2Z"/><circle cx="36" cy="36" r="16"/></symbol>
+</defs>
+</svg>
+<a class="skip" href="#story">跳至作品介绍</a>
+<header id="mast">
+  <a class="signature" href="#home" aria-label="涓滴成海，返回首页"><img src="viewfinder.svg" width="44" height="44" alt=""><b>涓滴成海</b></a>
+  <nav id="nav" aria-label="官网导航">
+    <a href="#home" aria-current="location">首页</a>
+    <a href="#story">游戏故事</a>
+    <a href="#gallery">原画集</a>
+    <a href="#animation">动画预告</a>
+  </nav>
+  <div class="utilities">
+    <button id="ambience" type="button" aria-pressed="false" aria-label="开启环境声" title="开启环境声">
+      <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="sound-word">环境声</span><span class="onoff">关</span>
+    </button>
+    <button type="button" id="menu" class="menu" aria-controls="nav" aria-expanded="false" aria-label="打开导航"><i></i><i></i></button>
+  </div>
+</header>
+<main>
+<section id="home" class="hero" aria-labelledby="title" aria-roledescription="原画轮播">
+  <div class="scenes" aria-hidden="true">
+    <img class="shot current" id="shot-1" src="assets/art-04.webp" alt="" fetchpriority="high">
+    <img class="shot" id="shot-2" src="assets/art-02.webp" alt="" fetchpriority="low">
+    <img class="shot" id="shot-3" src="assets/art-06.webp" alt="" fetchpriority="low">
+  </div>
+  <div class="veil" aria-hidden="true"></div>
+  <div class="breeze" aria-hidden="true"></div>
+  <div class="work">
+    <h1 id="title"><img src="assets/title.png" alt="涓滴成海 · 风沙纪元" fetchpriority="high"></h1>
+    <p class="verse">树的正南边，三十步。</p>
+    <button class="watch" type="button" data-pv="auto" aria-haspopup="dialog">
+      <span class="iris" aria-hidden="true"><svg class="icon"><use href="#play"/></svg></span>
+      <span class="watch-label"><strong>观看首集预告</strong><small>风痕<span></span><time class="auto-time" datetime="PT20S">00:20</time></small></span>
+    </button>
+  </div>
+  <div class="hero-bottom">
+    <div class="reel-info" aria-live="polite" aria-atomic="true"><span class="film-no" aria-hidden="true"><strong id="film">01</strong><i></i><span>03</span></span><b id="shot-label">快门</b></div>
+    <a class="scroll" href="#story"><span>探索故事</span><svg viewBox="0 0 22 28" aria-hidden="true"><path d="M11 0v23M4 16l7 7 7-7"/></svg></a>
+    <div class="chooser" role="group" aria-label="切换封面原画">
+      <button type="button" class="change prev" aria-label="上一张封面"><svg class="icon"><use href="#arrow"/></svg></button>
+      <button type="button" data-shot="0" aria-pressed="true" aria-label="封面一，快门"><img alt="" src="assets/art-04.webp"></button>
+      <button type="button" data-shot="1" aria-pressed="false" aria-label="封面二，桐韵流过长街"><img alt="" src="assets/art-02.webp"></button>
+      <button type="button" data-shot="2" aria-pressed="false" aria-label="封面三，海鸥时痕"><img alt="" src="assets/art-06.webp"></button>
+      <button type="button" class="change next" aria-label="下一张封面"><svg class="icon"><use href="#arrow"/></svg></button>
+    </div>
+  </div>
+</section>
+<section id="story" class="story" aria-labelledby="story-title">
+  <div class="story-in inner">
+    <div class="story-copy">
+      <div class="kicker"><svg class="icon" aria-hidden="true"><use href="#reg"/></svg>游戏故事</div>
+      <h2 id="story-title">一张拍树的订单</h2>
+      <p>四月，涓滴城的桐花刚开。<span style="white-space:nowrap">许照</span>趴在影像馆里打盹，门铃响了。</p>
+      <p><span style="white-space:nowrap">陆师傅</span>带来一只旧相框，请他去拍广场上的老泡桐。<span style="white-space:nowrap">许照</span>指着地图上的树，老人却把手指移到了一个红点上。</p>
+      <blockquote>“这儿是你站的地方。”</blockquote>
+      <p>在《涓滴成海·风沙纪元》里，背起<span style="white-space:nowrap">许照</span>的海鸥双反。穿过长街，走到第三十步，回身对准树干上的风痕。</p>
+    </div>
+    <figure class="print">
+      <button type="button" class="open-print" data-art="0" aria-label="放大查看原画《陆师傅的委托》" aria-haspopup="dialog">
+        <img src="assets/art-01.webp" alt="影像馆里，陆师傅俯身在地图上点出红点，许照和童晓林看向他。" loading="lazy" width="1280" height="720">
+        <i class="view-icon"><svg class="icon" aria-hidden="true"><use href="#expand"/></svg></i>
+      </button>
+      <figcaption><span>正方体影像馆</span><span class="emulsion">01 &nbsp; / &nbsp; 04</span></figcaption>
+    </figure>
+  </div>
+</section>
+<section id="gallery" class="gallery" aria-labelledby="art-title">
+  <div class="inner">
+    <div class="gallery-title">
+      <div><div class="kicker"><svg class="icon" aria-hidden="true"><use href="#reg"/></svg>游戏原画集</div>
+      <h2 id="art-title">从桐花到风沙</h2></div>
+      <button type="button" class="browse" data-art="0" aria-haspopup="dialog">逐张看原画<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+    </div>
+    <div class="prints">
+      <button class="plate" type="button" data-art="0" aria-haspopup="dialog">
+        <img src="assets/art-01.webp" loading="lazy" alt=""><span><i>01</i>陆师傅的委托</span>
+      </button>
+      <button class="plate" type="button" data-art="1" aria-haspopup="dialog">
+        <img src="assets/art-02.webp" loading="lazy" alt=""><span><i>02</i>桐韵流过长街</span>
+      </button>
+      <button class="plate" type="button" data-art="2" aria-haspopup="dialog">
+        <img src="assets/art-04.webp" loading="lazy" alt=""><span><i>03</i>快门</span>
+      </button>
+      <button class="plate" type="button" data-art="3" aria-haspopup="dialog">
+        <img src="assets/art-06.webp" loading="lazy" alt=""><span><i>04</i>海鸥时痕</span>
+      </button>
+    </div>
+  </div>
+</section>
+<section id="animation" class="animation" aria-labelledby="pv-title">
+  <img class="pv-art" src="assets/street.webp" loading="lazy" alt="">
+  <div class="inner pv-inner">
+    <div class="kicker"><svg class="icon" aria-hidden="true"><use href="#reg"/></svg>原创动画《涓滴成海》</div>
+    <h2 id="pv-title"><small>第一集</small>风痕</h2>
+    <p>说好了不拍人，框里是谁？</p>
+    <div class="pv-choice">
+      <button data-pv="20" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>横版预告 <time datetime="PT20S">00:20</time></button>
+      <button data-pv="15" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>竖版预告 <time datetime="PT15S">00:15</time></button>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="foot">
+  <div class="credit"><img src="viewfinder.svg" width="34" height="34" alt=""><div><b>涓滴成海 · 风沙纪元</b><small>部分画面与声音由 AI 辅助制作</small></div></div>
+  <a href="https://crous.top/#projects">返回绘可小屋 <span aria-hidden="true">↗</span></a>
+  <a href="#home" class="to-top" aria-label="回到首页"><svg class="icon"><use href="#arrow"/></svg></a>
+</div></footer>
+<dialog class="cinema" aria-labelledby="movie-label" id="cinema">
+  <div class="modal-bar"><p id="movie-label">第一集 · 风痕</p><button type="button" class="close" aria-label="关闭预告"><svg class="icon"><use href="#close"/></svg></button></div>
+  <div class="film-box"><video controls playsinline preload="none" aria-label="第一集《风痕》预告片"></video></div>
+  <div class="film-controls">
+    <button type="button" data-cut="20">20 秒横版</button>
+    <button type="button" data-cut="15">15 秒竖版</button>
+    <a class="open-film" href="assets/pv-20.mp4" target="_blank" rel="noopener">单独打开 ↗</a>
+  </div>
+</dialog>
+<dialog class="lightbox" id="lightbox" aria-label="游戏原画放映">
+  <div class="modal-bar"><p>风沙纪元 · 游戏原画集</p><button type="button" class="close" aria-label="关闭原画"><svg class="icon"><use href="#close"/></svg></button></div>
+  <div class="light-body">
+    <button type="button" class="change prev" aria-label="上一张原画"><svg class="icon"><use href="#arrow"/></svg></button>
+    <img class="preview" alt="">
+    <button type="button" class="change next" aria-label="下一张原画"><svg class="icon"><use href="#arrow"/></svg></button>
+  </div>
+  <div class="art-note" aria-live="polite">
+    <span class="art-count"></span><div><h3></h3><p></p></div>
+    <div class="bullets" role="group" aria-label="选择原画"></div>
+  </div>
+</dialog>
+<audio id="outdoor" preload="none" loop src="assets/air.m4a"></audio>
+<span class="notice" role="status" aria-live="polite"></span>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import {mkdir,writeFile} from 'node:fs/promises'
+import {cp,mkdir,writeFile} from 'node:fs/promises'
 import {projects} from '../site/projects.js'
 
 // Static copy stays available if the optional settings service is offline.
@@ -141,7 +141,16 @@ export async function buildProjectPages(downloads){
   for(const [i,p] of projects.entries()){
     const dir='dist'+p.detail
     await mkdir(dir,{recursive:true})
-    await writeFile(dir+'index.html',render(p,i,downloads[p.slug]))
+    if(p.slug==='fengsha'){
+      // Publish only the reviewed site files. Also validate assets referenced from JS.
+      const files=['index.html','site.css','site.js','viewfinder.svg',
+        'assets/title.png','assets/street.webp','assets/poster.webp','assets/air.m4a',
+        'assets/pv-15.mp4','assets/pv-20.mp4',...['01','02','04','06'].map(id=>'assets/art-'+id+'.webp')]
+      await mkdir(dir+'assets',{recursive:true})
+      for(const file of files) await cp('site/fengsha/'+file,dir+file)
+    }else{
+      await writeFile(dir+'index.html',render(p,i,downloads[p.slug]))
+    }
   }
   return projects.map(p=>p.detail)
 }
