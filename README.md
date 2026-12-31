@@ -41,7 +41,7 @@
 | RemoteControl | `/work/remote-control/` 提供网页触控板模拟区。局域网原型，未附客户端 |
 | LOL 冷却助手 | `/work/league-cooldown/` 可调整急速并换算冷却时间。Windows 分发版 2.2 |
 | YSMpro | `/work/ysmpro/` 按配音角色提取示例台词。GitHub 发行版为 Windows x64 2.3，本地旧分发包为 2.1 |
-| 涓滴成海 · 风沙纪元 | `/work/fengsha/` 的原画与预告官网，页脚指向本站对应的网页源码目录 |
+| 涓滴成海 · 风沙纪元 | `/work/fengsha/` 展示游戏原画与动画预告，页脚可返回绘可小屋或回到顶部 |
 
 每款产品都有独立的 `/work/` 页面。图床仅在管理后台使用。IPControl 默认使用本站视频，手动切换或本站视频加载失败时才加载 [B 站播放器](https://www.bilibili.com/video/BV1Jc2uz4Eiw/)。设置里填写其他 BV 号可以替换备用片源，清空时恢复默认。
 

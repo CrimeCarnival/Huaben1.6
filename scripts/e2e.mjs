@@ -322,12 +322,13 @@ try{
       assert.match(await guest.title(),/涓滴成海.*风沙纪元/)
       assert.equal(await guest.locator('h1 img').getAttribute('alt'),p.title+' · '+p.name)
       assert.equal(await guest.locator('button[data-pv]').count(),3)
+      assert.deepEqual(await guest.locator('footer a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
+        ['https://crous.top/#projects','#home'])
     }else assert.equal(await guest.locator('h1').innerText(),p.name)
     if(p.url) assert.equal(await guest.getAttribute('.actions .button','href'),p.url)
-    const source=p.slug==='fengsha'?'Huaben1.6/tree/main/site/fengsha':p.repo
     const repo=guest.locator('a.repo')
-    if(source){
-      assert.equal(await repo.getAttribute('href'),'https://github.com/CrimeCarnival/'+source)
+    if(p.repo){
+      assert.equal(await repo.getAttribute('href'),'https://github.com/CrimeCarnival/'+p.repo)
       assert.equal(await repo.getAttribute('target'),'_blank')
       assert.match(await repo.getAttribute('rel'),/noopener/)
       assert(await repo.isVisible())
