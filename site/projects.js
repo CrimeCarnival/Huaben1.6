@@ -1,9 +1,10 @@
 // Public presentation data only. Private repositories never become link targets.
+export const ipControlVersion = '1.0.11'
 export const projects = [
   {slug:'fengsha',name:'风沙纪元',title:'涓滴成海',art:'fengsha',group:'story',platform:'游戏 · 动画',
     desc:'树的正南，三十步。为什么偏偏是这里？',keywords:'《涓滴成海-风沙纪元》 涓滴成海 · 风沙纪元 涓滴成海·风沙纪元 涓滴成海风沙纪元 风痕'},
-  {slug:'ipcontrol', name:'IPControl',title:'跨屏控制', art:6,platform:'Windows + macOS',repo:'IPControl-Dev',
-    desc:'鼠标滑过屏幕边缘，在另一台电脑上接着打字。也可以用 Mac 的妙控板，翻一翻 Windows 里的照片。'},
+  {slug:'ipcontrol', name:'IPControl',title:'跨屏控制', art:6,platform:'Windows + macOS',repo:'IPControl',version:ipControlVersion,
+    desc:'一套键鼠，在 Windows 和 Mac 之间切换。用妙控板双指滑动，翻看 Windows 上的照片，再把选中的照片拖回 Mac。'},
   {slug:'sfxhome',name:'SFXhome',title:'音效管理',art:7,platform:'Windows x64 + macOS',repo:'SFXhome',
     desc:'把散落在硬盘里的音效收进同一个工作台。看波形、听片段，给常用素材加上标签。'},
   {slug:'remote-control',name:'RemoteControl',title:'远程鼠标',art:8,platform:'iPhone · 局域网原型',

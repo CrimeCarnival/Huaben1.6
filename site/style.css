@@ -195,6 +195,11 @@ h2{font:700 clamp(25px,2.1vw,36px)/1.35 var(--serif);letter-spacing:.065em}
 .work-6 .work-head span{font-size:20px}
 .work-6 .work-info p{max-width:32em;font-size:clamp(14px,1.16vw,17px)}
 .work-6 .launch{color:var(--gold)}
+.work-6 .work-links{justify-content:flex-start;flex-wrap:wrap;gap:8px 22px}
+.work-6 .download{background:var(--gold);color:#183831;border-radius:24px;padding:0 17px;min-height:44px;font-weight:650}
+.work-6 .download:hover{color:#132921;background:#ffe7b8}
+.work-6 .download:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.work-6 .download svg{width:17px;height:17px}
 .work:has(.launch:focus-visible){outline:3px solid var(--gold);outline-offset:4px}
 @media(max-width:960px){.work-6 .work-info{padding:18px 6%}}
 @media(max-width:760px){.work-6{grid-template-columns:1fr}.filters{gap:5px}.filters button{padding:7px 10px;font-size:13px}}

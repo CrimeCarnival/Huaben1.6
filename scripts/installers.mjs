@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import JSZip from 'jszip'
+import { ipControlVersion } from '../site/projects.js'
 
 // Keep all installers out of Git. Only exact, reviewed releases can enter the
 // public directory. A source checkout with no optional binaries still builds.
@@ -26,7 +27,17 @@ const github = 'https://github.com/CrimeCarnival/'
 function release(url, { version, bytes, sha256 }) {
   return { url, version, size: Number((bytes / 1048576).toFixed(1)) + ' MiB', sha256 }
 }
+function ipControlPackage(platform, bytes, sha256) {
+  const version = 'v' + ipControlVersion
+  const url = github + 'IPControl/releases/download/' + version + '/IPControl-' + ipControlVersion + '-' + platform + '.zip'
+  return release(url, { version, bytes, sha256 })
+}
 const published = {
+  ipcontrol: {
+    windows: ipControlPackage('win-x64', 70271841, 'bfe5f8db3084728b02412f5a91087b3914b53471eb9571bef9c951c73409178e'),
+    apple: ipControlPackage('macos-arm64', 29357884, 'a6926753214a7e24ea74ef108675f28c42a81eb419569c0812e22476c4e060ee'),
+    intel: ipControlPackage('macos-x64', 31137152, '05c10b3d1062154ffe28589ab28ab407f8903577fd744f2986980d6834298f68')
+  },
   sfxhome: release(github + 'SFXhome/releases/download/win-' + windows.version + '/' + windows.name, windows),
   ysmpro: release(github + 'YSMpro/releases/download/v2.3/YSMpro_v2.3.zip', {
     version: 'v2.3', bytes: 94497429, sha256: 'ffaa1336e1b86effc4d94e1800a126375b2cd674729b09cd5b30644ecf488e84'

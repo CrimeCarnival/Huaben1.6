@@ -81,11 +81,43 @@ function poster(p){
 const external='target="_blank" rel="noopener noreferrer"'
 const downloadIcon=`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`
 
+function ipControlActions(repo,files){
+  const packages=[
+    ['Windows','x64',files.windows],
+    ['Mac','Apple 芯片',files.apple],
+    ['Mac','Intel',files.intel]
+  ]
+  return `<div id="downloads" role="group" aria-labelledby="download-title">
+    <div class="download-head">
+      <strong id="download-title">下载软件</strong>
+      <a class="repo" href="${repo}" ${external}>安装与配对指南 <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="packages">
+      ${packages.map(([os,cpu,file],i)=>`<a ${i===0?'id="download" data-configurable':''} href="${file.url}" aria-label="下载 IPControl ${os} ${cpu}" ${external}>
+        <strong>${downloadIcon}${os}</strong>
+        <span>${cpu}<span class="package-size"> · ${file.size}</span></span>
+      </a>`).join('')}
+    </div>
+    <div class="download-links">
+      <a class="jump" id="try" href="#demo">观看宣传片 ↓</a>
+      <details>
+        <summary>安装提示与 SHA-256</summary>
+        <div class="package-info">
+          分别在两台电脑上下载对应的 ZIP，完整解压后打开应用。Mac 可在「关于本机」查看芯片类型。
+          <span data-windows-info>Windows 版未签名。</span>Mac 版使用临时签名，未经 Apple 公证。系统可能阻止启动。
+          ${packages.map(([os,cpu,file],i)=>`<div ${i===0?'id="checksum"':''}>${os} ${cpu} · ${file.size}<code>${file.sha256}</code></div>`).join('')}
+          <a href="${repo}-Dev" ${external}>查看开发源码 ↗</a>
+        </div>
+      </details>
+    </div>
+  </div>`
+}
+
 function actions(p,file){
   const repo=p.repo && 'https://github.com/CrimeCarnival/'+p.repo
+  if(p.slug==='ipcontrol')return ipControlActions(repo,file)
   const web=p.group==='web'
   const sfx=p.slug==='sfxhome'
-  const film=p.slug==='ipcontrol'
   const target=file ? `href="${file.url}" ${file.url.startsWith('/')?'download':external}` : 'hidden'
   const info=file && [web?'离线版 ZIP':sfx?'Windows x64':'Windows',file.version,file.size].filter(Boolean).join(' · ')
   return `<div class="actions">
@@ -93,12 +125,12 @@ function actions(p,file){
     ${p.group==='story'?'':`<a id="download" class="button${web?' outline':''}" ${web?'':'data-configurable'} ${target}>${downloadIcon}下载软件${sfx?' · Windows':''}</a>`}
     ${sfx?`<a class="button outline" href="${repo}/releases/download/mac-v0.3.2/SFXhome-macOS-0.3.2-universal.zip" aria-label="下载软件 · macOS v0.3.2" ${external}>${downloadIcon}macOS<span class="version">· v0.3.2</span></a>`:''}
     <div class="links">
-      <a class="${p.url||file?'jump':'button'}" id="try" href="#demo">${film?'观看宣传片':'体验示例'} ↓</a>
+      <a class="${p.url||file?'jump':'button'}" id="try" href="#demo">体验示例 ↓</a>
       ${repo?`<a class="repo" href="${repo}" ${external}>GitHub 源码 <span aria-hidden="true">↗</span></a>`:''}
     </div>
   </div>
   ${file?`<details id="checksum"><summary>${info} · SHA-256</summary><code>${file.sha256}</code></details>`:''}
-  ${!file&&p.group==='desktop'?`<div id="availability">暂未提供安装包${film?` · <a href="${repo}/archive/refs/heads/main.zip" ${external}>下载源码（需自行编译）</a>`:''}</div>`:''}`
+  ${!file&&p.group==='desktop'?'<div id="availability">暂未提供安装包</div>':''}`
 }
 
 function render(p,i,file){
@@ -130,7 +162,7 @@ function render(p,i,file){
   <main>
     <section class="intro">
       <div class="lead">
-        <div class="edition">${p.platform}</div>
+        <div class="edition">${p.platform}${p.version?' · v'+p.version:''}</div>
         <h1>${p.name}</h1>
         <h2>${p.title}</h2>
         <p>${p.desc}</p>

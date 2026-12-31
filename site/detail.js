@@ -27,8 +27,7 @@ async function publishing(){
     link.rel='noopener noreferrer'
     link.hidden=false
     $('#try').className='jump'
-    const info=$('#checksum, #availability')
-    if(info)info.hidden=true
+    for(const info of document.querySelectorAll('#checksum, #availability, #download .package-size, [data-windows-info]'))info.hidden=true
   }
   if(slug==='ipcontrol')film(projectLinks.bilibili||defaultBvid)
 }

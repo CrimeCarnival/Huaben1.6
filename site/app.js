@@ -1,6 +1,6 @@
 import {
   createElement, Search,Moon,Sun,Menu,BookOpen,ArrowUpRight,Play,Pause,SkipForward,ChevronDown,LibraryBig,
-  FolderOpen,ArrowRight,ChevronLeft,ChevronRight,Blocks,Feather,ArrowUp,X
+  FolderOpen,ArrowRight,ChevronLeft,ChevronRight,Blocks,Feather,ArrowUp,X,Download
 } from 'lucide'
 import { setupHero } from './hero-depth.js'
 import { setupRadio } from './radio.js'
@@ -269,7 +269,13 @@ function renderWorks(group='all'){
     const launch=urlButton('查看详情',p.detail,'launch')
     launch.setAttribute('aria-label','查看'+p.name+'详情')
     row.append(launch)
-    if(p.url) row.append(urlButton(p.action,p.url,'source'))
+    if(p.slug==='ipcontrol'){
+      const download=el('a','source download', '下载 v'+p.version)
+      download.href=p.detail+'#downloads'
+      download.setAttribute('aria-label','下载 IPControl v'+p.version+'，选择 Windows 或 Mac 版本')
+      download.prepend(icon(Download))
+      row.append(download)
+    }else if(p.url) row.append(urlButton(p.action,p.url,'source'))
     else row.append(el('small','platform',p.platform))
     content.append(header,el('p','',p.desc),row)
     card.append(picture,content)

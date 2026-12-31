@@ -27,7 +27,10 @@ const installers={
   'league-cooldown':'LeagueCooldown-v2.2.zip',
   ysmpro:'YSMpro.zip'
 }
+const ipControlBase='https://github.com/CrimeCarnival/IPControl/releases/download/v1.0.11/IPControl-1.0.11-'
+const ipControlPackages=['win-x64','macos-arm64','macos-x64'].map(id=>ipControlBase+id+'.zip')
 const published={
+  ipcontrol:ipControlPackages[0],
   sfxhome:'https://github.com/CrimeCarnival/SFXhome/releases/download/win-v1.2.0/'+installers.sfxhome,
   ysmpro:'https://github.com/CrimeCarnival/YSMpro/releases/download/v2.3/YSMpro_v2.3.zip'
 }
@@ -314,7 +317,12 @@ try{
     const card=guest.locator('.work-'+p.art)
     assert.equal(await card.locator('.launch').getAttribute('href'),p.detail)
     assert.equal(p.detail,'/work/'+p.slug+'/')
-    if(p.url) assert.equal(await card.locator('.source').getAttribute('href'),p.url)
+    if(p.slug==='ipcontrol'){
+      await card.locator('.download').click()
+      await guest.waitForURL(base+p.detail+'#downloads')
+      assert(await guest.locator('#downloads').isVisible())
+      await guest.goto(base)
+    }else if(p.url) assert.equal(await card.locator('.source').getAttribute('href'),p.url)
     else assert.equal(await card.locator('a').count(),1)
     await card.locator('.launch').click()
     await guest.waitForURL(base+p.detail)
@@ -336,6 +344,13 @@ try{
     if(p.slug==='sfxhome')assert(await guest.locator('a[href*="/mac-v0.3.2/"]').isVisible())
     if(p.slug==='ipcontrol'){
       await guest.locator('#watch[href]').waitFor()
+      assert.match(await guest.innerText('.edition'),/v1\.0\.11/)
+      assert.equal(await guest.locator('#availability').count(),0)
+      assert.deepEqual(await guest.locator('.packages a:visible').evaluateAll(as=>as.map(a=>a.href)),ipControlPackages)
+      await guest.click('.download-links summary')
+      assert.equal(await guest.locator('.package-info code:visible').count(),3)
+      await checkWidths(guest,p.detail)
+      await guest.click('.download-links summary')
       assert.equal(await guest.getAttribute('#watch','href'),'https://www.bilibili.com/video/BV1Jc2uz4Eiw/')
       await checkLocalFilm(guest)
       await guest.click('#bili')
@@ -357,7 +372,7 @@ try{
     const download=guest.locator('#download')
     const available=Boolean(bundle||published[p.slug]||p.group==='web')
     assert.equal(await download.isVisible(),available,p.slug+' software download')
-    if(available)assert.match(await download.textContent(),/下载软件/)
+    if(available)assert.match(await guest.textContent(p.slug==='ipcontrol'?'#download-title':'#download'),/下载软件/)
     if(p.group==='web')await checkOfflineTool(guest,p.slug)
     else if(!bundle&&published[p.slug])assert.equal(await download.getAttribute('href'),published[p.slug])
     else if(!available&&p.group==='desktop')assert(await guest.locator('#availability').isVisible())
@@ -516,7 +531,10 @@ try{
   await guest.click('.work-6 .launch')
   await guest.waitForURL(base+'/work/ipcontrol/')
   await guest.locator('#download[href="'+ipControlUrl+'"]').waitFor()
-  assert(await guest.locator('#availability').isHidden())
+  await guest.click('.download-links summary')
+  assert(await guest.locator('#checksum').isHidden())
+  assert.equal(await guest.locator('.package-info code:visible').count(),2)
+  assert.deepEqual(await guest.locator('.packages a').evaluateAll(as=>as.map(a=>a.href)),[ipControlUrl,...ipControlPackages.slice(1)])
   assert.equal(await guest.getAttribute('#download','href'),ipControlUrl)
   await guest.locator('#watch[href]').waitFor()
   assert.equal((await guest.getAttribute('#watch','href')).replace(/\/$/,''),'https://www.bilibili.com/video/'+promo)

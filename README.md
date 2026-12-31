@@ -36,7 +36,7 @@
 | HuaBen | 根据原有画本着色器整理。独立页面 `/projects/script/` 支持角色识别、合并、手动标色和富文本复制 |
 | SongDown | `/projects/audio/` 是本地轻量版，支持浏览器能解码的未加密音频转 PCM WAV 与试听。没有打包桌面客户端或原服务器环境 |
 | 《未读》 | 直接打开现有的公开试玩页面，素材与代码保持独立 |
-| IPControl | `/work/ipcontrol/` 默认播放本站 1080p60 视频，支持章节跳转和 B 站备用片源。可下载源码自行编译 |
+| IPControl | 首页下载按钮进入 `/work/ipcontrol/#downloads`。v1.0.11 提供 Windows x64、Mac Apple 芯片和 Intel 三种 ZIP，可查看各包的 SHA-256 与[配对指南](https://github.com/CrimeCarnival/IPControl) |
 | SFXhome | `/work/sfxhome/` 可试听三段合成音效和查看波形。Windows x64 1.2.0 和 macOS 通用版 0.3.2 |
 | RemoteControl | `/work/remote-control/` 提供网页触控板模拟区。局域网原型，未附客户端 |
 | LOL 冷却助手 | `/work/league-cooldown/` 可调整急速并换算冷却时间。Windows 分发版 2.2 |
@@ -54,8 +54,8 @@
 源码包和 `release/独立分发包.zip` 分开交付。后者包含三个原件和 SHA-256 清单。安装包未运行。LOL 客户端内部分说明仍写着 2.1，YSMpro 附带第三方浏览器扩展。公开分发前请核对版本说明、第三方许可、联系方式及安装安全。
 
 - 在本机使用时，将分发包解压到项目根目录，保留 `installers/`，再构建。构建会核对允许的文件名、大小和 SHA-256，只复制匹配的原件到 `dist/downloads/`。未提供文件时跳过对应下载。
-- Git 部署时，安装包不进入源码仓库。SFXhome 和 YSMpro 默认使用已发布的 GitHub Releases。LOL 冷却助手仅保留本地包，不上传。IPControl 和 RemoteControl 尚无安装包。
-- 在「后台 → 小屋设置 → 项目下载」填写 HTTPS 地址可以覆盖默认下载，并隐藏旧包的校验值。清空后依次使用随站安装包、预设的 GitHub 发行版。两者都没有时会提示暂无安装包。SFXhome 的后台链接只更换 Windows 版本，macOS 由详情页单独提供。
+- Git 部署时，安装包不进入源码仓库。IPControl、SFXhome 和 YSMpro 默认使用已发布的 GitHub Releases。LOL 冷却助手仅保留本地包，不上传。RemoteControl 尚无安装包。
+- 在「后台 → 小屋设置 → 项目下载」填写 HTTPS 地址可以覆盖默认下载，并隐藏旧包的校验值。清空后依次使用随站安装包、预设的 GitHub 发行版。两者都没有时会提示暂无安装包。IPControl 和 SFXhome 的后台链接只更换 Windows 版本，macOS 由详情页单独提供。
 - 升级版本时，同步修改 `scripts/installers.mjs`、`site/projects.js` 和 `scripts/e2e.mjs` 中的版本资料，确认链接对应同一版本。运行 `node scripts/installers.mjs` 重新打包分发附件。
 
 ## 本机运行和测试
