@@ -1,0 +1,127 @@
+#ipcontrol {
+  grid-column:1/-1; display:grid; grid-template-columns:56% 44%; align-items:center;
+  isolation:isolate; padding:0 1.8% 0 2%; color:#101625; scroll-margin-block:10vh;
+  background:radial-gradient(ellipse at 23% 28%,#e1f1ff,transparent 46%),
+             radial-gradient(ellipse at 54% 20%,#eee7ff,transparent 40%),
+             linear-gradient(115deg,#f5f9ff,#fff 61%,#f5f7ff);
+}
+#ipcontrol::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background-image:linear-gradient(#465d9410 1px,transparent 1px),linear-gradient(90deg,#465d9410 1px,transparent 1px);
+  background-size:34px 34px; mask-image:linear-gradient(130deg,#000,transparent 55%);
+}
+.ip-copy { grid-column:2; grid-row:1; padding:clamp(27px,2.8vw,45px) 0 clamp(27px,2.8vw,45px) 10% }
+.ip-kind,.ip-links,.ip-watch,.ip-copy a,.ip-demo span { display:flex; align-items:center }
+.ip-kind { font-size:14px; letter-spacing:.12em; gap:10px; color:#2159cf; font-weight:550 }
+.ip-kind svg { width:27px; height:23px }
+.ip-copy h3 { font:680 clamp(52px,5.2vw,80px)/1.06 var(--base); letter-spacing:-.057em; margin:15px 0 9px -.045em }
+.ip-copy a.launch { width:max-content; gap:.14em }
+.ip-copy .launch svg { width:.31em; height:.31em; align-self:flex-start; margin-top:.16em; color:#677797; transition:transform .24s,color .24s }
+.ip-copy .launch:is(:hover,:focus-visible) svg { color:#1861fb; transform:translate(2px,-2px) }
+.ip-copy p {
+  font-size:clamp(21px,1.9vw,32px); font-weight:600; line-height:1.4; width:max-content;
+  background:linear-gradient(95deg,#0053c8,#3d62de 48%,#7442cd); background-clip:text; color:transparent;
+}
+.ip-tip { color:#56637a; font-size:clamp(14px,1.06vw,16px); margin-top:9px; line-height:1.55 }
+.ip-links { margin-top:clamp(22px,2vw,36px); gap:12px; white-space:nowrap }
+.ip-watch,.ip-copy .download {
+  position:relative; z-index:1; border-radius:32px; padding:0 18px; min-height:46px;
+  gap:8px; font-size:14px; font-weight:550; transition:background .25s,box-shadow .25s;
+}
+.ip-watch { background:#101827; color:#fff }
+.ip-watch svg { fill:currentColor; width:16px }
+.ip-watch small { font-size:12px; color:#d0d9ed; font-weight:400; font-variant-numeric:tabular-nums; margin-left:2px }
+.ip-watch:hover { background:#124fd3; box-shadow:0 6px 18px #1a58cf22 }
+.ip-copy .download { gap:5px; background:#ffffff9c; border:1px solid #bdc7dc }
+.ip-copy .download svg { width:17px; height:17px; margin-right:2px }
+.ip-copy .download:hover { color:#124fd3; background:#e8f1ff }
+.ip-demo {
+  grid-column:1; grid-row:1; position:relative; aspect-ratio:16/9; width:100%;
+  cursor:none; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none;
+  border-radius:12px; -webkit-tap-highlight-color:transparent;
+}
+.ip-demo * { pointer-events:none }
+.ip-demo:focus-visible { outline:2px solid #2778ed; outline-offset:-2px }
+.ip-desk { display:block; width:100%; height:auto; mix-blend-mode:multiply }
+.ip-demo span {
+  position:absolute; top:8.5%; transform:translate(-50%,-50%); gap:7px; font-size:clamp(12px,1vw,15px);
+  font-weight:550; letter-spacing:-.01em; color:#5c6880; transition:color .2s;
+}
+.ip-win { left:27% }
+.ip-mac { left:74% }
+.ip-demo span::before {
+  content:""; width:7px; height:7px; border-radius:50%; background:#a9b4c6; transition:background .2s,box-shadow .2s;
+}
+.ip-demo[data-active="windows"] .ip-win,.ip-demo[data-active="mac"] .ip-mac { color:#094fca }
+.ip-demo[data-active="windows"] .ip-win::before,.ip-demo[data-active="mac"] .ip-mac::before {
+  background:#1472ff; box-shadow:0 0 0 4px #157bff21,0 0 12px #1e7eff80;
+}
+.ip-route { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 0 4px #1479ff80) }
+.ip-hand { width:12%; position:absolute; transform:translate(-71%,-65%) }
+.ip-hand img {
+  width:100%; height:auto; display:block; border-radius:9%; border:clamp(1.5px,.19vw,3px) solid #fff;
+  transform:rotate(-6deg); box-shadow:0 6px 18px #0005,0 0 0 1px #23375b36;
+}
+.ip-hand svg {
+  position:absolute; width:42%; height:auto; top:65%; left:71%; overflow:visible;
+  fill:#111421; stroke:white; filter:drop-shadow(0 2px 3px #14203e7a);
+}
+.ip-demo[data-active="windows"] .ip-hand svg { fill:white; stroke:#121521 }
+.ip-preview {
+  position:absolute; left:27%; top:39%; width:32%; padding:2% .4% .4%; background:white;
+  border-radius:5px; box-shadow:0 4px 14px #06164255; opacity:0;
+  transform:translate(-50%,-50%) scale(.7);
+}
+.ip-demo[data-active="mac"] .ip-preview { left:73.5% }
+.ip-preview::before {
+  content:""; position:absolute; left:4%; top:3%; width:2.5%; aspect-ratio:1; border-radius:50%;
+  background:#fc635d; box-shadow:.48em 0 #fdbc41,.96em 0 #32c749;
+}
+.ip-demo[data-active="windows"] .ip-preview::before {
+  left:auto; right:3%; border-radius:0; box-shadow:-.48em 0 #a1abbc,-.96em 0 #a1abbc;
+}
+.ip-preview img { display:block; width:100%; height:auto }
+.ip-demo[data-dropped] .ip-preview {
+  opacity:1; transform:translate(-50%,-50%) scale(1);
+  transition:opacity .16s,transform .32s cubic-bezier(.16,.85,.32,1.2);
+}
+.ip-demo[data-dropped] :is(.ip-hand img,.ip-route) { visibility:hidden }
+.ip-demo[data-dragging] .ip-hand img { transform:scale(1.06) rotate(-3deg) }
+.ip-chapters { display:flex; gap:12px }
+.ip-chapters button { font-size:13px; min-height:36px; padding:2px 10px; border-radius:10px; color:#d5deeb }
+.ip-chapters button:hover,.ip-chapters button:focus-visible { background:#1c3458; color:white }
+@media (max-width:1090px) {
+  #ipcontrol { grid-template-columns:54% 46%; padding-left:1% }
+  .ip-copy { padding-left:6% }
+  .ip-links { gap:9px }
+  .ip-copy .download,.ip-watch { padding-inline:13px; min-height:44px; font-size:13px }
+}
+@media (max-width:850px) {
+  .ip-copy .download span { display:none }
+}
+@media (max-width:760px) {
+  #ipcontrol { grid-template-columns:100%; padding:0 2% }
+  .ip-demo { max-width:486px; margin:6px auto 0 }
+  .ip-copy { grid-column:1; grid-row:2; text-align:center; padding:7px 0 28px }
+  .ip-copy h3 { font-size:clamp(42px,11.6vw,60px); margin:9px 0 6px }
+  .ip-copy .launch,.ip-copy p { margin:auto }
+  .ip-kind,.ip-links { justify-content:center }
+  .ip-kind { font-size:12px; gap:7px }
+  .ip-kind svg { width:22px; height:19px }
+  .ip-tip { font-size:13px; margin-top:7px }
+  .ip-copy p { font-size:20px }
+  .ip-demo span { font-size:11px }
+  .ip-demo span::before { width:5px; height:5px }
+  .ip-hand { width:14% }
+  .ip-links { margin-top:19px }
+  .ip-copy .download span { display:block }
+  .ip-chapters { gap:3px }
+  .ip-chapters button { font-size:11px; padding-inline:5px; white-space:nowrap }
+}
+@media(max-width:365px) {
+  .ip-copy .download span { display:none }
+  .ip-chapters button { padding-inline:3px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ip-copy .launch:is(:hover,:focus-visible) svg { transform:none }
+}

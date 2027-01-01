@@ -99,6 +99,38 @@
         <button data-group="story" aria-pressed="false">互动叙事</button>
       </div>
       <div id="works">
+        <article class="work work-6" id="ipcontrol" aria-labelledby="ip-title">
+          <div class="ip-copy">
+            <div class="ip-kind">
+              <svg aria-hidden="true" viewBox="0 0 32 26" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2M9 17v4m-4 0h7"/>
+                <rect x="15" y="9" width="15" height="11" rx="2"/><path d="M22.5 20v3m-3 0h6M8 9l4 3-2 .5-1 2z" fill="currentColor"/>
+              </svg>跨屏控制
+            </div>
+            <h3 id="ip-title"><a class="launch" href="/work/ipcontrol/" aria-label="查看 IPControl 详情">IPControl<i data-icon="ArrowUpRight"></i></a></h3>
+            <p>一套键鼠，两台电脑。</p>
+            <div class="ip-tip" id="ip-tip">按住照片，拖到另一块屏幕。</div>
+            <div class="ip-links">
+              <button type="button" class="ip-watch" aria-haspopup="dialog" aria-controls="ip-cinema" aria-label="播放 IPControl 宣传片，32 秒" data-exclusive-media><i data-icon="Play"></i>播放宣传片 <small>00:32</small></button>
+              <a class="download" href="/work/ipcontrol/#downloads"><i data-icon="Download"></i>下载 <span></span></a>
+            </div>
+          </div>
+          <div class="ip-demo" tabindex="0" role="slider" aria-label="跨屏拖图演示，左右键切换电脑" aria-describedby="ip-tip" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="macOS" data-active="mac">
+            <img class="ip-desk" alt="" width="1600" height="900" loading="lazy" draggable="false" src="/assets/ip-desk.jpg">
+            <span class="ip-win" aria-hidden="true">Windows</span>
+            <span class="ip-mac" aria-hidden="true">macOS</span>
+            <svg class="ip-route" aria-hidden="true" viewBox="0 0 1000 562.5" fill="none">
+              <path class="ip-shadow" stroke="#164196" stroke-width="6" opacity=".26"/>
+              <path class="ip-line" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="6 10"/>
+              <circle r="10" fill="#2876ff" stroke="white" stroke-width="4"/>
+            </svg>
+            <div class="ip-preview" aria-hidden="true"><img alt="" width="192" height="108" loading="lazy" draggable="false" src="/assets/ip-dusk.jpg"></div>
+            <div class="ip-hand" aria-hidden="true">
+              <img alt="" width="192" height="108" loading="lazy" draggable="false" src="/assets/ip-dusk.jpg">
+              <svg viewBox="0 0 34 46"><path d="M2 2 31 26 18 27 25 41 17 44 10 29 2 38Z" stroke-width="2.4" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+        </article>
         <article class="work work-7" id="sfxhome" aria-labelledby="sfx-title">
           <div class="sfx-copy">
             <div class="sfx-kind"><img alt="" width="26" height="26" src="/work/sfxhome/symbol.svg">本地音效管理</div>
@@ -140,13 +172,28 @@
     <noscript>请启用 JavaScript 以加载藏书和作品。<a href="/library.html">进入本地书库</a></noscript>
   </main>
   <footer><div class="wrap"><span>© 绘可小屋 · Crous</span></div></footer>
-  <dialog id="sfx-cinema" aria-labelledby="sfx-film-name" data-exclusive-media>
-    <div class="sfx-film-bar">
+  <dialog id="ip-cinema" class="home-cinema" aria-labelledby="ip-film-name" data-exclusive-media>
+    <div class="film-bar">
+      <h2 id="ip-film-name">IPControl · 跨屏控制</h2>
+      <button type="button" autofocus aria-label="关闭影片"><i data-icon="X"></i></button>
+    </div>
+    <video controls playsinline preload="none" aria-label="IPControl 宣传片"></video>
+    <div class="film-bar">
+      <div class="ip-chapters" role="group" aria-label="影片章节">
+        <button type="button" data-at="4">跨屏打字</button>
+        <button type="button" data-at="12">妙控板</button>
+        <button type="button" data-at="20">拖动照片</button>
+      </div>
+      <a href="/work/ipcontrol/#demo">更多演示 <i data-icon="ArrowRight"></i></a>
+    </div>
+  </dialog>
+  <dialog id="sfx-cinema" class="home-cinema" aria-labelledby="sfx-film-name" data-exclusive-media>
+    <div class="film-bar">
       <h2 id="sfx-film-name">三种声音，一艘飞船</h2>
       <button type="button" autofocus aria-label="关闭影片"><i data-icon="X"></i></button>
     </div>
     <video controls playsinline preload="none" aria-label="SFXhome 概念片"></video>
-    <div class="sfx-film-bar"><span>片中 Agent 对话打标为概念演示。</span><a href="/work/sfxhome/">探索 SFXhome <i data-icon="ArrowRight"></i></a></div>
+    <div class="film-bar"><span>片中 Agent 对话打标为概念演示。</span><a href="/work/sfxhome/">探索 SFXhome <i data-icon="ArrowRight"></i></a></div>
   </dialog>
   <dialog id="panel" aria-labelledby="panel-title"><button class="close" aria-label="关闭"><i data-icon="X"></i></button><div id="panel-body"></div></dialog>
 </body>

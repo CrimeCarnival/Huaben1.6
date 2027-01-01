@@ -5,7 +5,7 @@
 }
 .sfx-copy { align-self:center; padding:clamp(32px,3.1vw,54px) 0 clamp(36px,3.3vw,58px) 14% }
 .sfx-copy :is(h3,p,.sfx-kind,.sfx-links span) { position:relative; z-index:2; pointer-events:none }
-.sfx-kind,.sfx-links,.sfx-links a,.sfx-caption,.sfx-film-bar,.sfx-film-bar a { display:flex; align-items:center }
+.sfx-kind,.sfx-links,.sfx-links a,.sfx-caption { display:flex; align-items:center }
 .sfx-kind { color:#93e7ff; gap:10px; font-size:14px; letter-spacing:.12em }
 .sfx-copy h3 {
   font:680 clamp(54px,5.25vw,80px)/1.06 var(--base);
@@ -67,21 +67,6 @@
 .sfx-watch:is(:hover,:focus-visible) .sfx-signal { transform:scaleY(1.65); opacity:1 }
 .sfx-watch:focus-visible { outline:none }
 .sfx-watch:focus-visible .sfx-core { outline:3px solid white; outline-offset:6px }
-body:has(#sfx-cinema[open]) { overflow:hidden }
-#sfx-cinema {
-  background:#080c16; color:#f2f6ff; color-scheme:dark; padding:0;
-  border:1px solid #deebff38; border-radius:18px; overflow:auto;
-  width:min(94vw,1120px,calc((100dvh - 146px) * 16 / 9)); max-height:96dvh;
-  overscroll-behavior:contain; box-shadow:0 24px 100px #0009;
-}
-#sfx-cinema::backdrop { background:#02050ccf; backdrop-filter:blur(13px) }
-#sfx-cinema video { display:block; width:100%; aspect-ratio:16/9; background:black }
-.sfx-film-bar { justify-content:space-between; gap:10px; padding:8px 16px 8px 22px; background:#0e1421; min-height:48px; font-size:13px; color:#b1bed6 }
-.sfx-film-bar h2 { font:600 17px/1.35 var(--base); color:white; letter-spacing:0 }
-.sfx-film-bar button { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:#ffffff0d; color:white }
-.sfx-film-bar a { gap:6px; color:#8ceaff; white-space:nowrap; min-height:32px }
-.sfx-film-bar a:hover { color:white }
-.sfx-film-bar button:hover { background:#ffffff24 }
 @media (max-width:980px) {
   .sfx-copy { padding-left:10% }
   .sfx-links { gap:13px }
@@ -102,16 +87,6 @@ body:has(#sfx-cinema[open]) { overflow:hidden }
   .sfx-links { margin-top:21px }
   .sfx-links b { margin:0 1px }
   .sfx-caption { font-size:13px }
-  .sfx-film-bar { font-size:11px; padding:6px 10px; gap:6px }
-  .sfx-film-bar h2 { font-size:15px }
-  .sfx-film-bar a { gap:3px }
-}
-@media (orientation:landscape) and (max-height:510px) {
-  #sfx-cinema { width:100vw; max-width:100vw; max-height:100dvh; border:none; border-radius:0 }
-  #sfx-cinema video { height:100dvh }
-  .sfx-film-bar:first-child { position:absolute; right:6px; top:4px; background:none; z-index:1 }
-  .sfx-film-bar:first-child h2,.sfx-film-bar:last-child { display:none }
-  .sfx-film-bar button { background:#141821c9 }
 }
 @media (prefers-reduced-motion:reduce) {
   .sfx-watch:is(:hover,:focus-visible) :is(.sfx-engine,.sfx-signal,.sfx-core),.sfx-links a:is(:hover,:focus-visible) svg { transform:none }

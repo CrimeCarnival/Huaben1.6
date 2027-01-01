@@ -1,0 +1,28 @@
+.film-bar,.film-bar a { display:flex; align-items:center }
+body:has(.home-cinema[open]) { overflow:hidden }
+.home-cinema {
+  background:#080c16; color:#f2f6ff; color-scheme:dark; padding:0;
+  border:1px solid #deebff38; border-radius:18px; overflow:auto;
+  width:min(94vw,1120px,calc((100dvh - 146px) * 16 / 9)); max-height:96dvh;
+  overscroll-behavior:contain; box-shadow:0 24px 100px #0009;
+}
+.home-cinema::backdrop { background:#02050ccf; backdrop-filter:blur(13px) }
+.home-cinema video { display:block; width:100%; aspect-ratio:16/9; background:black }
+.film-bar { justify-content:space-between; gap:10px; padding:8px 16px 8px 22px; background:#0e1421; min-height:48px; font-size:13px; color:#b1bed6 }
+.film-bar h2 { font:600 17px/1.35 var(--base); color:white; letter-spacing:0 }
+.film-bar > button { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:#ffffff0d; color:white }
+.film-bar a { gap:6px; color:#8ceaff; white-space:nowrap; min-height:32px }
+.film-bar a:hover { color:white }
+.film-bar > button:hover { background:#ffffff24 }
+@media (max-width:760px) {
+  .film-bar { font-size:11px; padding:6px 10px; gap:6px }
+  .film-bar h2 { font-size:15px }
+  .film-bar a { gap:3px }
+}
+@media (orientation:landscape) and (max-height:510px) {
+  .home-cinema { width:100vw; max-width:100vw; max-height:100dvh; border:none; border-radius:0 }
+  .home-cinema video { height:100dvh }
+  .film-bar:first-child { position:absolute; right:6px; top:4px; background:none; z-index:1 }
+  .film-bar:first-child h2,.film-bar:last-child { display:none }
+  .film-bar > button { background:#141821c9 }
+}

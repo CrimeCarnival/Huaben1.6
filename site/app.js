@@ -8,6 +8,7 @@ import { samples, notes } from './samples.js'
 import { openLibrary } from './virtual-library.js'
 import { projects } from './projects.js'
 import { sfxEntry } from './sfxhome/entry.js'
+import { ipEntry } from './ipcontrol-entry.js'
 
 const $ = s => document.querySelector(s)
 const $$ = s => Array.from(document.querySelectorAll(s))
@@ -19,7 +20,7 @@ const el = (tag,cls,text) => {
 }
 const icon = i => createElement(i,{'aria-hidden':'true','stroke-width':1.8})
 const icons = { Search,Moon,Sun,Menu,BookOpen,ArrowUpRight,Play,Pause,SkipForward,ChevronDown,LibraryBig,FolderOpen,
-  ArrowRight,ChevronLeft,ChevronRight,Blocks,Feather,ArrowUp,X }
+  ArrowRight,ChevronLeft,ChevronRight,Blocks,Feather,ArrowUp,X,Download }
 for(const node of $$('[data-icon]')) node.replaceWith(icon(icons[node.dataset.icon]))
 
 const root = document.documentElement
@@ -88,7 +89,6 @@ function photo(index){
   frame.style.setProperty('--hx',(tile%2)*100+'%')
   frame.style.setProperty('--hy',Math.floor(tile/2)*(desktop?100:50)+'%')
   frame.setAttribute('aria-hidden','true')
-  if(index===6) frame.append(el('span','clip-time','▶  00:32'))
   return frame
 }
 function picture(src,alt,onError,loading='lazy'){
@@ -261,6 +261,7 @@ function fengshaCard(p){
 function renderWorks(group='all'){
   $('#works').replaceChildren(...projects.filter(p=>group==='all'||group===p.group).map(p=>{
     if(p.slug==='fengsha') return fengshaCard(p)
+    if(p.slug==='ipcontrol') return ipEntry
     if(p.slug==='sfxhome') return sfxEntry
     const card=el('article','work work-'+p.art)
     const picture=photo(p.art)
@@ -271,13 +272,7 @@ function renderWorks(group='all'){
     const launch=urlButton('查看详情',p.detail,'launch')
     launch.setAttribute('aria-label','查看'+p.name+'详情')
     row.append(launch)
-    if(p.slug==='ipcontrol'){
-      const download=el('a','source download', '下载 v'+p.version)
-      download.href=p.detail+'#downloads'
-      download.setAttribute('aria-label','下载 IPControl v'+p.version+'，选择 Windows 或 Mac 版本')
-      download.prepend(icon(Download))
-      row.append(download)
-    }else if(p.url) row.append(urlButton(p.action,p.url,'source'))
+    if(p.url) row.append(urlButton(p.action,p.url,'source'))
     else row.append(el('small','platform',p.platform))
     content.append(header,el('p','',p.desc),row)
     card.append(picture,content)

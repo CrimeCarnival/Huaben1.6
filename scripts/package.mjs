@@ -5,7 +5,7 @@ import JSZip from 'jszip'
 import {join} from 'node:path'
 import {tracks} from '../site/tracks.js'
 const media = new Set([...sfxAssets.map(name=>'site/sfxhome/'+name),
-  'site/assets/ipcontrol.jpg','site/assets/ipcontrol.mp4',
+  'site/assets/ipcontrol.jpg','site/assets/ipcontrol.mp4','site/assets/ip-desk.jpg','site/assets/ip-dusk.jpg',
   ...['title.png','air.m4a','pv-15.mp4','pv-20.mp4'].map(name=>'site/fengsha/assets/'+name),
   ...tracks.flatMap(({file})=>['mp3','jpg'].map(ext=>'site/assets/music/'+file+'.'+ext))])
 const zip=new JSZip()

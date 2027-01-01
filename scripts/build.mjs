@@ -48,7 +48,7 @@ for(const path of html){
     await access('dist'+new URL(link,'https://crous.top'+file).pathname)
   }
 }
-for(const asset of ['apps.webp','library.webp','ipcontrol.jpg','ipcontrol.mp4','sunset.webp','moon.webp','covers.webp','works.webp','brush.woff2','serif.woff2']){
+for(const asset of ['apps.webp','library.webp','ipcontrol.jpg','ipcontrol.mp4','ip-desk.jpg','ip-dusk.jpg','sunset.webp','moon.webp','covers.webp','works.webp','brush.woff2','serif.woff2']){
   await access('dist/assets/'+asset)
 }
 for(const {file} of tracks){
