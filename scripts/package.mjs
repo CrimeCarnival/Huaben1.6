@@ -1,9 +1,11 @@
+import {sfxAssets} from './sfxhome.mjs'
 // A source archive for Git-connected Netlify builds, never a dump of the worktree.
 import {readdir,readFile,mkdir,writeFile} from 'node:fs/promises'
 import JSZip from 'jszip'
 import {join} from 'node:path'
 import {tracks} from '../site/tracks.js'
-const media = new Set(['site/assets/ipcontrol.jpg','site/assets/ipcontrol.mp4',
+const media = new Set([...sfxAssets.map(name=>'site/sfxhome/'+name),
+  'site/assets/ipcontrol.jpg','site/assets/ipcontrol.mp4',
   ...['title.png','air.m4a','pv-15.mp4','pv-20.mp4'].map(name=>'site/fengsha/assets/'+name),
   ...tracks.flatMap(({file})=>['mp3','jpg'].map(ext=>'site/assets/music/'+file+'.'+ext))])
 const zip=new JSZip()

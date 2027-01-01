@@ -1,3 +1,4 @@
+import {buildSfxHome} from './sfxhome.mjs'
 import {cp,mkdir,writeFile} from 'node:fs/promises'
 import {projects} from '../site/projects.js'
 
@@ -14,13 +15,6 @@ const pages={
       <div id="sources" class="choices" role="group" aria-label="选择视频来源" hidden><button id="local" aria-pressed="true">本站播放</button><button id="bili" aria-pressed="false">B 站播放</button><a id="watch" target="_blank" rel="noreferrer">去 B 站观看 ↗</a></div>
       <div id="film-status" role="status"></div>
       <div class="chapters"><button data-jump="4">00:04　跨屏打字</button><button data-jump="12">00:12　妙控板</button><button data-jump="20">00:20　拖动照片</button></div>`
-  },
-  sfxhome:{
-    tone:'#ffd085', shade:'#352418', line:'听见你在找的那一秒。',
-    demo:'试试波形试听', note:'点选音效，再点击波形定位。这里用浏览器合成三段短音效，安装包中的素材由你自己导入。',
-    points:[['多目录入库','分别添加录音硬盘和项目文件夹。把不同位置的素材放进同一份索引。'],['先看，再听','通过波形找到开头的瞬态或安静的尾音。支持 WAV、MP3、FLAC 和 AIFF 等格式。'],['留下选中的声音','给同类音效加标签，把常用片段放入收藏。标签可导出成 JSON，保留原始声音文件。']],
-    widget:`<div class="choices" id="sounds"><button aria-pressed="true">林间风</button><button aria-pressed="false">木门轻叩</button><button aria-pressed="false">小雨</button></div>
-      <div class="signal"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="3" step=".01" value="0" aria-label="调整试听位置"></div><div class="playstrip"><button id="listen">▶　试听</button><output>0.00 / 3.00 s</output></div>`
   },
   'remote-control':{
     tone:'#a8def8',shade:'#142f39',line:'手里的手机，桌上的鼠标。',
@@ -117,13 +111,11 @@ function actions(p,file){
   const repo=p.repo && 'https://github.com/CrimeCarnival/'+p.repo
   if(p.slug==='ipcontrol')return ipControlActions(repo,file)
   const web=p.group==='web'
-  const sfx=p.slug==='sfxhome'
   const target=file ? `href="${file.url}" ${file.url.startsWith('/')?'download':external}` : 'hidden'
-  const info=file && [web?'离线版 ZIP':sfx?'Windows x64':'Windows',file.version,file.size].filter(Boolean).join(' · ')
+  const info=file && [web?'离线版 ZIP':'Windows',file.version,file.size].filter(Boolean).join(' · ')
   return `<div class="actions">
     ${p.url?`<a class="button" href="${p.url}" ${p.url.startsWith('/')?'':external}>${p.action} ↗</a>`:''}
-    ${p.group==='story'?'':`<a id="download" class="button${web?' outline':''}" ${web?'':'data-configurable'} ${target}>${downloadIcon}下载软件${sfx?' · Windows':''}</a>`}
-    ${sfx?`<a class="button outline" href="${repo}/releases/download/mac-v0.3.2/SFXhome-macOS-0.3.2-universal.zip" aria-label="下载软件 · macOS v0.3.2" ${external}>${downloadIcon}macOS<span class="version">· v0.3.2</span></a>`:''}
+    ${p.group==='story'?'':`<a id="download" class="button${web?' outline':''}" ${web?'':'data-configurable'} ${target}>${downloadIcon}下载软件</a>`}
     <div class="links">
       <a class="${p.url||file?'jump':'button'}" id="try" href="#demo">体验示例 ↓</a>
       ${repo?`<a class="repo" href="${repo}" ${external}>GitHub 源码 <span aria-hidden="true">↗</span></a>`:''}
@@ -189,7 +181,9 @@ export async function buildProjectPages(downloads){
   for(const [i,p] of projects.entries()){
     const dir='dist'+p.detail
     await mkdir(dir,{recursive:true})
-    if(p.slug==='fengsha'){
+    if(p.slug==='sfxhome'){
+      await buildSfxHome(p,projects[(i+1)%projects.length],downloads[p.slug],dir)
+    }else if(p.slug==='fengsha'){
       // Publish only the reviewed site files. Also validate assets referenced from JS.
       const files=['index.html','site.css','site.js','viewfinder.svg',
         'assets/title.png','assets/street.webp','assets/poster.webp','assets/air.m4a',

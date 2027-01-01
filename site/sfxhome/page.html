@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SFXhome · 本地音效管理 ｜ 绘可小屋</title>
+  <meta name="description" content="SFXhome 本地音效管理工具。跨目录搜索、波形试听与选段，适用于 Windows 和 macOS。看 27 秒概念片，试听飞船点火的声音。">
+  <meta name="theme-color" content="#060910">
+  <link rel="canonical" href="https://crous.top/work/sfxhome/">
+  <meta property="og:image" content="https://crous.top/work/sfxhome/poster.webp">
+  <meta property="og:title" content="SFXhome · 让想象，发声。">
+  <meta property="og:url" content="https://crous.top/work/sfxhome/">
+  <link rel="icon" href="./symbol.svg">
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="/detail.js"></script>
+  <script type="module" src="./studio.js"></script>
+</head>
+<body data-slug="sfxhome" id="top">
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5a1.8 1.8 0 0 1 2.7-1.56l12 7a1.8 1.8 0 0 1 0 3.12l-12 7A1.8 1.8 0 0 1 6 19z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="get" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+  </svg>
+  <header>
+    <div class="shell nav">
+      <a class="logo" href="#top"><img src="./symbol.svg" width="36" height="36" alt="">SFXhome</a>
+      <nav aria-label="页内导航"><a href="#lab">音效试听</a><a href="#features">功能</a><a href="#downloads">下载</a></nav>
+      <div class="dest"><a href="{{REPO}}" {{EXTERNAL}} class="repo" aria-label="GitHub 源码"><img src="/assets/github.svg" width="21" height="21" alt=""></a><a href="/#projects" class="cabin"><svg><use href="#arrow"/></svg>绘可小屋</a></div>
+    </div>
+  </header>
+  <main>
+    <section class="hero shell" aria-labelledby="product">
+      <div class="sky" aria-hidden="true"><canvas id="field"></canvas></div>
+      <div class="lead">
+        <div class="eyebrow"><i></i> 本地音效管理工具</div>
+        <h1 id="product">SFXhome</h1>
+        <h2>让想象，发声。</h2>
+        <p>跨目录找音效，沿波形试听、截取。<br>把刚好的那一秒，带进你的作品。</p>
+        <div class="actions">
+          <a class="primary" href="#downloads"><svg><use href="#get"/></svg>下载软件</a>
+          <a id="watch-film" href="./trailer.mp4" aria-haspopup="dialog"><svg><use href="#play"/></svg>观看概念片 <small>00:27</small></a>
+        </div>
+      </div>
+    </section>
+    <section class="shell" id="lab" aria-labelledby="lab-heading">
+      <div class="rack">
+        <div class="rack-head">
+          <h2 id="lab-heading"><svg viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2zm18 0a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1a2 2 0 0 0 2-2z"/></svg>音效试听</h2>
+          <div id="sounds" role="group" aria-label="选择试听音效">{{CLIPS}}</div>
+        </div>
+        <div class="transport">
+          <button id="listen" aria-label="播放" title="播放或暂停（空格）"><svg><use href="#play"/></svg><svg viewBox="0 0 24 24" class="pause"><path stroke-width="5" d="M8 5v14M16 5v14"/></svg></button>
+          <div class="signal">
+            <canvas id="wave" aria-hidden="true"></canvas>
+            <input id="seek" type="range" min="0" max="1.1" step="0.001" value="0" aria-label="调整试听位置">
+          </div>
+          <output id="time" aria-live="off">0.00 / 1.10 s</output>
+          <button id="loop" title="循环播放" aria-label="循环播放" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m15 2 4 4-4 4M19 6H8a5 5 0 0 0-5 5v1m6 10-4-4 4-4m-4 4h11a5 5 0 0 0 5-5v-1"/></svg></button>
+          <button id="mute" title="静音" aria-label="静音" aria-pressed="false"><svg><use href="#volume"/></svg></button>
+        </div>
+        <audio id="audio" preload="none" src="./lock.mp3"></audio>
+        <div role="status" id="notice"></div>
+        <script type="application/json" id="peaks">{{PEAKS}}</script>
+      </div>
+    </section>
+    <section class="shell tour" id="features" aria-labelledby="tour-title">
+      <div>
+        <div class="eyebrow">SFXhome for Mac</div>
+        <h2 id="tour-title">从找到，到入画。</h2>
+        <div class="steps" role="group" aria-label="查看软件界面">{{STEPS}}</div>
+      </div>
+      <div class="scene"><img id="screen" loading="lazy" width="2304" height="2112" src="./find.png" alt="SFXhome 的科幻音标签搜索结果"></div>
+    </section>
+    <section class="shell software" id="downloads">
+      <div><h2>下载 SFXhome</h2><p>Windows 版支持标签、收藏与 JSON 标签导出。<br>Mac 版支持波形选段与项目 WAV 导出。</p></div>
+      <div class="files">
+        <a id="download" data-configurable {{WINDOWS}}><svg viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M1 4 10 3V11H1ZM12 2.7 23 1v10H12ZM1 13h9v8L1 20ZM12 13h11v10l-11-1.7Z"/></svg><span>Windows x64<small>下载软件 <b class="package-size"> · {{VERSION}}</b></small></span><svg><use href="#get"/></svg></a>
+        <a href="{{MAC}}" {{EXTERNAL}}><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></svg><span>macOS 通用版<small>下载软件 · v0.3.2</small></span><svg><use href="#get"/></svg></a>
+        <details id="checksum"><summary>Windows · {{SIZE}} · SHA-256 校验值</summary><code>{{HASH}}</code></details>
+      </div>
+    </section>
+  </main>
+  <footer class="shell"><a href="/#projects">← 全部项目</a><a id="try" href="#lab">回到试听 ↑</a><a href="{{NEXT}}">下一个　{{NEXTNAME}} →</a></footer>
+  <dialog id="cinema" aria-labelledby="film-name">
+    <div class="cinema-head"><h2 id="film-name">三种声音，一艘飞船</h2><button autofocus id="close" aria-label="关闭影片"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+    <video id="film" controls playsinline preload="none" poster="./poster.webp" src="./trailer.mp4" aria-label="SFXhome 概念片"></video>
+    <div class="footnote">影片中 Agent 对话打标为概念演示。<a href="./trailer.mp4" target="_blank" rel="noopener">单独播放 ↗</a></div>
+  </dialog>
+</body>
+</html>

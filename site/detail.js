@@ -119,72 +119,7 @@ function trackpad(){
   }
 }
 
-function sounds(){
-  // Synthesize three short non-musical textures and draw their actual peaks.
-  const canvas=$('canvas'),g=canvas.getContext('2d'),seek=$('.signal input'),btn=$('#listen')
-  const rate=24000, samples=new Float32Array(3*rate)
-  canvas.width=1100;canvas.height=220
-  let ctx,source,started,raf
-  function draw(){
-    const t=Number(seek.value)
-    $('output').textContent=t.toFixed(2)+' / 3.00 s'
-    g.clearRect(0,0,1100,220)
-    for(let i=0;i<220;i++){
-      let peak=0
-      for(let j=Math.floor(i*samples.length/220);j<(i+1)*samples.length/220;j++)peak=Math.max(peak,Math.abs(samples[j]))
-      const h=Math.min(107,peak*235+2)
-      g.fillStyle=i<220*t/3?'#fff':'#e3ab60'
-      g.fillRect(i*5,110-h,3,h*2)
-    }
-  }
-  function stop(){
-    if(source){source.onended=null;source.stop();source.disconnect();source=null}
-    cancelAnimationFrame(raf)
-    btn.textContent='▶　试听'
-  }
-  async function play(){
-    ctx??=new AudioContext()
-    await ctx.resume()
-    stop()
-    if(+seek.value>=3)seek.value=0
-    const buffer=ctx.createBuffer(1,samples.length,rate)
-    buffer.copyToChannel(samples,0)
-    source=ctx.createBufferSource()
-    source.buffer=buffer
-    source.connect(ctx.destination)
-    started=ctx.currentTime-Number(seek.value)
-    source.start(0,Number(seek.value))
-    source.onended=()=>{stop();seek.value=3;draw()}
-    btn.textContent='Ⅱ　暂停'
-    function tick(){
-      seek.value=ctx.currentTime-started
-      draw()
-      raf=requestAnimationFrame(tick)
-    }
-    tick()
-  }
-  seek.oninput=()=>{stop();draw()}
-  btn.onclick=()=>source?stop():play().catch(()=>btn.textContent='无法播放')
-  window.addEventListener('pagehide',stop)
-  choose('#sounds',i=>{
-    stop()
-    seek.value=0
-    let slow=0,tail=0
-    for(let k=0;k<samples.length;k++){
-      const t=k/rate, noise=Math.random()*2-1
-      slow=.949*slow+.051*noise
-      tail=Math.random()<.002?Math.random():tail*.971
-      const elapsed=t-.25-Math.floor((t-.25)/.78)*.78
-      const s=i===0?slow*(.65+.45*Math.sin(t*5)):
-        i===1?Math.exp(-23*elapsed)*(.36*Math.sin(elapsed*1100)+.22*noise):
-        noise*(.04+.23*tail)
-      samples[k]=s*Math.min(1,t*20,(3-t)*20)
-    }
-    draw()
-  })
-}
 switch(slug){
-  case 'sfxhome':sounds();break
   case 'remote-control':trackpad();break
   case 'league-cooldown':{
     const a=$('#cool'),b=$('#haste')
