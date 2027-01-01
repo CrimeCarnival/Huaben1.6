@@ -6,7 +6,7 @@ export const projects = [
   {slug:'ipcontrol', name:'IPControl',title:'跨屏控制', art:6,platform:'Windows + macOS',repo:'IPControl',version:ipControlVersion,
     desc:'一套键鼠，在 Windows 和 Mac 之间切换。用妙控板双指滑动，翻看 Windows 上的照片，再把选中的照片拖回 Mac。'},
   {slug:'sfxhome',name:'SFXhome',title:'音效管理',art:7,platform:'Windows x64 + macOS',repo:'SFXhome',
-    desc:'把散落在硬盘里的音效收进同一个工作台。看波形、听片段，给常用素材加上标签。'},
+    desc:'把散落在硬盘里的音效收进同一个工作台。看波形、听片段，给常用素材加上标签。',keywords:'音效管理 试听与下载 让想象，发声 三种声音，一艘飞船 概念片 宣传片 Agent'},
   {slug:'remote-control',name:'RemoteControl',title:'远程鼠标',art:8,platform:'iPhone · 局域网原型',
     desc:'让 iPhone 变成一块无线触控板。坐在沙发上，也能移动电脑光标、输入文字或调整音量。'},
   {slug:'league-cooldown',name:'LeagueCooldown',title:'LOL 冷却助手',art:9,platform:'Windows · 分发版 v2.2',

@@ -1,0 +1,118 @@
+#sfxhome {
+  grid-column:1 / -1; display:grid; grid-template-columns:43% 57%;
+  isolation:isolate; scroll-margin-block:12vh; color:#fafbff;
+  background:radial-gradient(ellipse at 75% 50%,#16245499,transparent 55%),#050a15;
+}
+.sfx-copy { align-self:center; padding:clamp(32px,3.1vw,54px) 0 clamp(36px,3.3vw,58px) 14% }
+.sfx-copy :is(h3,p,.sfx-kind,.sfx-links span) { position:relative; z-index:2; pointer-events:none }
+.sfx-kind,.sfx-links,.sfx-links a,.sfx-caption,.sfx-film-bar,.sfx-film-bar a { display:flex; align-items:center }
+.sfx-kind { color:#93e7ff; gap:10px; font-size:14px; letter-spacing:.12em }
+.sfx-copy h3 {
+  font:680 clamp(54px,5.25vw,80px)/1.06 var(--base);
+  letter-spacing:-.057em; margin:16px 0 9px -.045em;
+}
+.sfx-copy p {
+  font-size:clamp(22px,1.9vw,32px); font-weight:600; line-height:1.4;
+  background:linear-gradient(98deg,#8eeaff,#8bb0ff 44%,#ccaaff);
+  background-clip:text; color:transparent; width:max-content;
+}
+.sfx-links { gap:20px; margin-top:clamp(24px,2.25vw,39px); white-space:nowrap }
+.sfx-links a {
+  border-radius:25px; gap:14px; font-size:14px; font-weight:600;
+  padding-inline:21px; min-height:45px; background:#f3f9ff; color:#071123;
+  transition:background .25s;
+}
+.sfx-links span { font-size:13px; color:#b8c4dc }
+.sfx-links b { margin:0 3px; font-weight:400 }
+.sfx-links svg { transition:transform .25s }
+.sfx-links a:is(:hover,:focus-visible) { background:#a6ecff }
+.sfx-links a:is(:hover,:focus-visible) svg { transform:translateX(4px) }
+.sfx-watch {
+  display:grid; place-items:center; position:relative; z-index:1;
+  background:radial-gradient(closest-side,#304ea7,transparent);
+}
+.sfx-engine,.sfx-signal { position:absolute; pointer-events:none }
+.sfx-engine {
+  width:auto; height:100%; aspect-ratio:16 / 9; object-fit:cover;
+  mask-image:linear-gradient(90deg,transparent,#000 23%,#000 77%,transparent);
+  transition:transform .8s cubic-bezier(.2,.6,.2,1),filter .65s;
+}
+.sfx-signal {
+  width:112%; height:28%; opacity:.78; mix-blend-mode:screen;
+  filter:drop-shadow(0 0 6px #4386ff);
+  mask-image:linear-gradient(90deg,transparent 0%,black 19%,#0005 45%,#0005 55%,black 81%,transparent);
+  transition:transform .55s,opacity .45s;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .sfx-watch:hover .sfx-signal {
+    mask-image:radial-gradient(ellipse 16% 90% at var(--beam,50%) 50%,white 16%,transparent),
+      linear-gradient(90deg,transparent 1%,#0008 19%,#0002 45%,#0002 55%,#0008 81%,transparent);
+  }
+}
+.sfx-core {
+  width:clamp(62px,5.2vw,86px); aspect-ratio:1; border-radius:50%; position:relative;
+  display:grid; place-items:center; color:white; border:1.5px solid #ceefffed;
+  background:radial-gradient(circle at 48% 0%,#49c1ff96,#152664c9 88%);
+  box-shadow:0 0 32px 5px #3fafff6b,inset 0 0 18px #99edff99;
+  backdrop-filter:blur(6px); transition:transform .36s,box-shadow .36s;
+}
+.sfx-core svg { width:37%; height:37%; fill:currentColor; transform:translateX(6%) }
+.sfx-caption {
+  position:absolute; top:calc(50% + clamp(46px,3.9vw,64px)); gap:10px; font-size:14px;
+  font-weight:550; letter-spacing:.02em; text-shadow:0 2px 9px #030613;
+}
+.sfx-caption small { font-size:13px; color:#c4dfff; font-variant-numeric:tabular-nums }
+.sfx-watch:is(:hover,:focus-visible) .sfx-engine { transform:scale(1.06); filter:saturate(1.23) brightness(1.12) }
+.sfx-watch:is(:hover,:focus-visible) .sfx-core { transform:scale(1.09); box-shadow:0 0 46px 9px #348fffaa,inset 0 0 23px #cdf7ff99 }
+.sfx-watch:is(:hover,:focus-visible) .sfx-signal { transform:scaleY(1.65); opacity:1 }
+.sfx-watch:focus-visible { outline:none }
+.sfx-watch:focus-visible .sfx-core { outline:3px solid white; outline-offset:6px }
+body:has(#sfx-cinema[open]) { overflow:hidden }
+#sfx-cinema {
+  background:#080c16; color:#f2f6ff; color-scheme:dark; padding:0;
+  border:1px solid #deebff38; border-radius:18px; overflow:auto;
+  width:min(94vw,1120px,calc((100dvh - 146px) * 16 / 9)); max-height:96dvh;
+  overscroll-behavior:contain; box-shadow:0 24px 100px #0009;
+}
+#sfx-cinema::backdrop { background:#02050ccf; backdrop-filter:blur(13px) }
+#sfx-cinema video { display:block; width:100%; aspect-ratio:16/9; background:black }
+.sfx-film-bar { justify-content:space-between; gap:10px; padding:8px 16px 8px 22px; background:#0e1421; min-height:48px; font-size:13px; color:#b1bed6 }
+.sfx-film-bar h2 { font:600 17px/1.35 var(--base); color:white; letter-spacing:0 }
+.sfx-film-bar button { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:#ffffff0d; color:white }
+.sfx-film-bar a { gap:6px; color:#8ceaff; white-space:nowrap; min-height:32px }
+.sfx-film-bar a:hover { color:white }
+.sfx-film-bar button:hover { background:#ffffff24 }
+@media (max-width:980px) {
+  .sfx-copy { padding-left:10% }
+  .sfx-links { gap:13px }
+  .sfx-links a { padding-inline:16px; gap:8px }
+  .sfx-links span { font-size:12px }
+}
+@media (max-width:760px) {
+  #sfxhome { grid-template-columns:1fr }
+  .sfx-watch { grid-row:1; height:clamp(215px,58vw,310px) }
+  .sfx-engine { width:100%; mask-image:linear-gradient(0deg,transparent,#000 19%) }
+  .sfx-signal { width:100% }
+  .sfx-copy { text-align:center; padding:4px 8px 30px }
+  .sfx-kind,.sfx-links { justify-content:center }
+  .sfx-kind { font-size:12px; gap:7px }
+  .sfx-kind img { width:21px; height:21px }
+  .sfx-copy h3 { font-size:clamp(42px,11.6vw,60px); margin:10px 0 6px }
+  .sfx-copy p { margin:auto; font-size:20px }
+  .sfx-links { margin-top:21px }
+  .sfx-links b { margin:0 1px }
+  .sfx-caption { font-size:13px }
+  .sfx-film-bar { font-size:11px; padding:6px 10px; gap:6px }
+  .sfx-film-bar h2 { font-size:15px }
+  .sfx-film-bar a { gap:3px }
+}
+@media (orientation:landscape) and (max-height:510px) {
+  #sfx-cinema { width:100vw; max-width:100vw; max-height:100dvh; border:none; border-radius:0 }
+  #sfx-cinema video { height:100dvh }
+  .sfx-film-bar:first-child { position:absolute; right:6px; top:4px; background:none; z-index:1 }
+  .sfx-film-bar:first-child h2,.sfx-film-bar:last-child { display:none }
+  .sfx-film-bar button { background:#141821c9 }
+}
+@media (prefers-reduced-motion:reduce) {
+  .sfx-watch:is(:hover,:focus-visible) :is(.sfx-engine,.sfx-signal,.sfx-core),.sfx-links a:is(:hover,:focus-visible) svg { transform:none }
+}

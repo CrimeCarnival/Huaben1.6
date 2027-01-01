@@ -7,6 +7,7 @@ import { setupRadio } from './radio.js'
 import { samples, notes } from './samples.js'
 import { openLibrary } from './virtual-library.js'
 import { projects } from './projects.js'
+import { sfxEntry } from './sfxhome/entry.js'
 
 const $ = s => document.querySelector(s)
 const $$ = s => Array.from(document.querySelectorAll(s))
@@ -260,6 +261,7 @@ function fengshaCard(p){
 function renderWorks(group='all'){
   $('#works').replaceChildren(...projects.filter(p=>group==='all'||group===p.group).map(p=>{
     if(p.slug==='fengsha') return fengshaCard(p)
+    if(p.slug==='sfxhome') return sfxEntry
     const card=el('article','work work-'+p.art)
     const picture=photo(p.art)
     const content=el('div','work-info')

@@ -48,10 +48,15 @@ export function setupRadio(radio, music = defaultMusic) {
   }
   function resumeOnGesture(event) {
     // The player handles its own clicks, swipes and key presses exactly once.
-    if (!event.isTrusted || radio.contains(event.target)) return
+    if (!event.isTrusted || radio.contains(event.target) || event.target.closest?.('[data-exclusive-media]')) return
     if (event.type === 'keydown' && (event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
         !['Enter',' '].includes(event.key))) return
     play()
+  }
+  function waitForGesture() {
+    waitingForGesture = true
+    document.addEventListener('click', resumeOnGesture, true)
+    document.addEventListener('keydown', resumeOnGesture, true)
   }
   async function play(onEntry = false) {
     stopWaiting()
@@ -67,9 +72,7 @@ export function setupRadio(radio, music = defaultMusic) {
       if (onEntry) {
         // Retry synchronously on the first real interaction, before a hero
         // tap can open a system permission prompt.
-        waitingForGesture = true
-        document.addEventListener('click', resumeOnGesture, true)
-        document.addEventListener('keydown', resumeOnGesture, true)
+        waitForGesture()
       }
     }
   }
@@ -138,5 +141,7 @@ export function setupRadio(radio, music = defaultMusic) {
   }, true)
   display()
   radio.hidden = false
-  play(true)
+  // The catalog can arrive after a visitor has already started a film.
+  if (document.querySelector('dialog[data-exclusive-media][open]')) waitForGesture()
+  else play(true)
 }

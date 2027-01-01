@@ -98,7 +98,28 @@
         <button data-group="web" aria-pressed="false">网页工具</button>
         <button data-group="story" aria-pressed="false">互动叙事</button>
       </div>
-      <div id="works"></div>
+      <div id="works">
+        <article class="work work-7" id="sfxhome" aria-labelledby="sfx-title">
+          <div class="sfx-copy">
+            <div class="sfx-kind"><img alt="" width="26" height="26" src="/work/sfxhome/symbol.svg">本地音效管理</div>
+            <h3 id="sfx-title">SFXhome</h3>
+            <p>让想象，发声。</p>
+            <div class="sfx-links">
+              <a class="launch" href="/work/sfxhome/" aria-label="进入 SFXhome 试听与下载">试听与下载<i data-icon="ArrowRight"></i></a>
+              <span>Windows <b>·</b> macOS</span>
+            </div>
+          </div>
+          <button type="button" class="sfx-watch" aria-haspopup="dialog" aria-controls="sfx-cinema" aria-label="播放 SFXhome 概念片，27 秒" data-exclusive-media>
+            <img class="sfx-engine" alt="" loading="lazy" decoding="async" width="1920" height="1080" src="/work/sfxhome/poster.webp">
+            <svg class="sfx-signal" aria-hidden="true" viewBox="0 0 576 100" preserveAspectRatio="none">
+              <defs><linearGradient id="sfx-line"><stop stop-color="#48ffff"/><stop offset=".48" stop-color="#52acff"/><stop offset="1" stop-color="#da86ff"/></linearGradient></defs>
+              <path stroke="url(#sfx-line)" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span class="sfx-core" aria-hidden="true"><i data-icon="Play"></i></span>
+            <span class="sfx-caption">观看概念片 <small>00:27</small></span>
+          </button>
+        </article>
+      </div>
     </section>
 
     <section class="wrap section" id="notes">
@@ -119,6 +140,14 @@
     <noscript>请启用 JavaScript 以加载藏书和作品。<a href="/library.html">进入本地书库</a></noscript>
   </main>
   <footer><div class="wrap"><span>© 绘可小屋 · Crous</span></div></footer>
+  <dialog id="sfx-cinema" aria-labelledby="sfx-film-name" data-exclusive-media>
+    <div class="sfx-film-bar">
+      <h2 id="sfx-film-name">三种声音，一艘飞船</h2>
+      <button type="button" autofocus aria-label="关闭影片"><i data-icon="X"></i></button>
+    </div>
+    <video controls playsinline preload="none" aria-label="SFXhome 概念片"></video>
+    <div class="sfx-film-bar"><span>片中 Agent 对话打标为概念演示。</span><a href="/work/sfxhome/">探索 SFXhome <i data-icon="ArrowRight"></i></a></div>
+  </dialog>
   <dialog id="panel" aria-labelledby="panel-title"><button class="close" aria-label="关闭"><i data-icon="X"></i></button><div id="panel-body"></div></dialog>
 </body>
 </html>
